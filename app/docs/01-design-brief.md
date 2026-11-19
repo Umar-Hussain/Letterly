@@ -93,3 +93,18 @@ Score 0–100 = **deadline pressure + silence + status + recommender responsiven
 | Factor | Points |
 |--------|--------|
 | Deadline pressure (by slack) | overdue 50 · ≤0 → 50 · ≤3 → 38 · ≤7 → 26 · ≤14 → 15 · ≤30 → 6 · else 1 |
+| Silence since last contact (asked/reminded) | ≥14 d → 30 · ≥10 → 24 · ≥7 → 18 · ≥4 → 10 · ≥2 → 4 |
+| Not asked yet | +20 |
+| Agreed, no news | ≥10 d → 12 · ≥5 → 6 |
+| Responsiveness | slow +10 · unknown +4 · average +2 · fast 0 |
+| Declined | 30 + deadline pressure |
+
+Levels: ≥70 Urgent · ≥50 High · ≥30 Medium · else Low.
+
+**Politeness rules** (not scored): never suggest a follow-up within 3 days of the last message; nudge after 4–6 days of silence depending on responsiveness; after 3 follow-ups suggest a backup recommender. Snoozed or dismissed suggestions drop below active ones; dismissal resets when status changes.
+
+Example output: *"Dr. Maya Hassan has not replied in 9 days and the deadline is in 12 days: follow up today."*
+
+## 6. Outside course material (marked)
+
+Lead-time days; score weights; 3-day cooldown; browser Notification API; JSON export/import; email wording; localStorage. The course covers none of these (Guide §6 states software-engineering topics are not covered).
