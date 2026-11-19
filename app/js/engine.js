@@ -158,3 +158,75 @@
       if (daysLeft <= 2) { threshold = 1; cooldown = 1; }
       const silencePts = since >= 14 ? 30 : since >= 10 ? 24 : since >= 7 ? 18 : since >= 4 ? 10 : since >= 2 ? 4 : 0;
       add('Silence since your last message', silencePts, 'Your last message was ' + (since === 0 ? 'today' : U.plural(since, 'day') + ' ago') + ' and there is no reply yet.');
+      const rp = { slow: 10, unknown: 4, average: 2, fast: 0 }[resp.level] || 0;
+      add('Recommender replies', rp, resp.label || 'No reply history yet');
+      const due = since >= threshold && since >= cooldown;
+      const next = U.addDays(lc, Math.max(threshold, cooldown));
+      out.nextCheck = U.diffDays(next, today) > 0 ? next : today;
+      if (due) {
+        const backup = followCount >= E.MAX_FOLLOWUPS;
+        out.action = { type: backup ? 'backup' : 'follow_up', label: backup ? 'Follow up and line up a backup' : 'Follow up today', due: true };
+        out.reason = n + ' has not replied in ' + U.plural(since, 'day') + ' and the deadline ' + deadlineIs(daysLeft) + ': follow up today.' +
+          (resp.level === 'slow' ? ' They are often slow to reply, so a short note is not pushy.' : '') +
+          (backup ? ' You have already followed up ' + followCount + ' times; consider asking a backup recommender too.' : '');
+      } else if (since < cooldown) {
+        out.action = { type: 'wait', label: 'Wait a little', due: false };
+        out.reason = 'You wrote ' + (since === 0 ? 'today' : U.plural(since, 'day') + ' ago') + '. Another message this soon can feel pushy. Next check-in: ' + U.formatDate(out.nextCheck) + '. The deadline ' + deadlineIs(daysLeft) + '.';
+      } else {
+        out.action = { type: 'wait', label: 'Wait until ' + U.formatShort(out.nextCheck), due: false };
+        out.reason = n + ' has had ' + U.plural(since, 'day') + ' to reply, which is still reasonable. The deadline ' + deadlineIs(daysLeft) + '. Check again on ' + U.formatDate(out.nextCheck) + '.';
+      }
+      return finish(out, req, today, score);
+    }
+
+    /* status === 'agreed' */
+    const quiet = since >= 10 ? 12 : since >= 5 ? 6 : 0;
+    add('No news since they agreed', quiet, 'Last contact was ' + (since === 0 ? 'today' : U.plural(since, 'day') + ' ago') + '.');
+    const rpa = { slow: 10, unknown: 4, average: 2, fast: 0 }[resp.level] || 0;
+    add('Recommender replies', rpa, resp.label || 'No reply history yet');
+    const remindOn = U.addDays(app.deadline, -(need + 7));
+    if (daysLeft <= need + 7 && since >= E.COOLDOWN) {
+      out.action = { type: 'remind_materials', label: 'Send a gentle reminder', due: true };
+      out.reason = n + ' agreed to write, and the deadline ' + deadlineIs(daysLeft) + '. A short reminder with the deadline and the upload link is helpful now.';
+      out.nextCheck = today;
+    } else {
+      out.nextCheck = U.diffDays(remindOn, today) > 0 ? remindOn : U.addDays(today, E.COOLDOWN);
+      out.action = { type: 'wait', label: 'No action needed', due: false };
+      out.reason = n + ' agreed to write. The deadline ' + deadlineIs(daysLeft) + '; one friendly reminder about ' + (need + 7) + ' days before it is enough' + (U.diffDays(remindOn, today) > 0 ? ' (around ' + U.formatDate(remindOn) + ').' : '.');
+    }
+    return finish(out, req, today, score);
+  };
+
+  function finish(out, req, today, score) {
+    if (score !== undefined) {
+      out.score = U.clamp(Math.round(score), 0, 100);
+      out.level = levelFor(out.score);
+    }
+    out.snoozed = !!(req.snoozedUntil && U.isValidDate(req.snoozedUntil) && U.diffDays(req.snoozedUntil, today) > 0);
+    out.dismissed = !!(req.dismissedStatus && req.dismissedStatus === req.status && out.level.key !== 'done');
+    out.quiet = out.snoozed || out.dismissed;
+    out.top = out.factors.slice().sort(function (a, b) { return b.pts - a.pts; })[0] || null;
+    return out;
+  }
+
+  /** Evaluate every request and sort: active first (highest score), then snoozed/dismissed, then done. */
+  E.rankAll = function (state, today) {
+    const recs = {}, apps = {}, resps = {};
+    state.recommenders.forEach(function (r) { recs[r.id] = r; });
+    state.applications.forEach(function (a) { apps[a.id] = a; });
+    const items = state.requests.map(function (req) {
+      if (!resps[req.recommenderId]) resps[req.recommenderId] = E.responsiveness(state, req.recommenderId, today);
+      return E.evaluate(req, { today: today, rec: recs[req.recommenderId], app: apps[req.applicationId], resp: resps[req.recommenderId] });
+    });
+    function group(i) { return i.level.key === 'done' ? 2 : i.quiet ? 1 : 0; }
+    items.sort(function (a, b) {
+      return group(a) - group(b) || b.score - a.score || a.daysLeft - b.daysLeft;
+    });
+    return items;
+  };
+
+  /** Items that need a follow-up action today and have not been snoozed or dismissed. */
+  E.nudges = function (ranked) {
+    return ranked.filter(function (i) { return i.action.due && !i.quiet && i.level.key !== 'done'; });
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
