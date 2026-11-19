@@ -78,3 +78,103 @@
         history: [{ on: d(-14), status: 'asked', note: 'Request email sent' }, { on: d(-12), status: 'agreed', note: 'Said yes' }] },
       { id: 'req_3', recommenderId: 'rec_nair', applicationId: 'app_north', status: 'reminded', askedOn: d(-10), repliedOn: '', agreedOn: '', submittedOn: '', followUps: [{ on: d(-3), note: 'Gentle reminder sent' }], snoozedUntil: '', dismissedStatus: '', notes: '', createdOn: d(-10),
         history: [{ on: d(-10), status: 'asked', note: 'Request email sent' }, { on: d(-3), status: 'reminded', note: 'Gentle reminder sent' }] },
+      { id: 'req_4', recommenderId: 'rec_hassan', applicationId: 'app_lake', status: 'not_asked', askedOn: '', repliedOn: '', agreedOn: '', submittedOn: '', followUps: [], snoozedUntil: '', dismissedStatus: '', notes: '', createdOn: d(-2),
+        history: [{ on: d(-2), status: 'not_asked', note: 'Added to the list' }] },
+      { id: 'req_5', recommenderId: 'rec_ortiz', applicationId: 'app_east', status: 'asked', askedOn: d(-5), repliedOn: '', agreedOn: '', submittedOn: '', followUps: [], snoozedUntil: '', dismissedStatus: '', notes: '', createdOn: d(-5),
+        history: [{ on: d(-5), status: 'asked', note: 'Request email sent' }] },
+      { id: 'req_6', recommenderId: 'rec_nair', applicationId: 'app_east', status: 'submitted', askedOn: d(-20), repliedOn: d(-17), agreedOn: d(-17), submittedOn: d(-2), followUps: [], snoozedUntil: '', dismissedStatus: '', notes: '', createdOn: d(-20),
+        history: [{ on: d(-20), status: 'asked', note: 'Request email sent' }, { on: d(-17), status: 'agreed', note: 'Said yes' }, { on: d(-2), status: 'submitted', note: 'Portal shows submitted' }] },
+      { id: 'req_7', recommenderId: 'rec_hassan', applicationId: 'app_west', status: 'not_asked', askedOn: '', repliedOn: '', agreedOn: '', submittedOn: '', followUps: [], snoozedUntil: '', dismissedStatus: '', notes: '', createdOn: d(-2),
+        history: [{ on: d(-2), status: 'not_asked', note: 'Added to the list' }] },
+      { id: 'req_8', recommenderId: 'rec_siddiqui', applicationId: 'app_lake', status: 'declined', askedOn: d(-6), repliedOn: d(-1), agreedOn: '', submittedOn: '', followUps: [], snoozedUntil: '', dismissedStatus: '', notes: 'Too busy this term.', createdOn: d(-6),
+        history: [{ on: d(-6), status: 'asked', note: 'Request email sent' }, { on: d(-1), status: 'declined', note: 'Replied: too busy' }] }
+    ];
+    return s;
+  };
+
+  /* ---------- Validation ---------- */
+  S.validateRecommender = function (v) {
+    const e = {};
+    if (!String(v.name || '').trim()) e.name = 'Enter the recommender’s name, for example "Maya Hassan".';
+    if (!String(v.email || '').trim()) e.email = 'Enter their email address, for example name@university.edu.';
+    else if (!U.isEmail(v.email)) e.email = 'This email address looks incomplete. Use the form name@university.edu.';
+    return e;
+  };
+
+  S.validateApplication = function (v) {
+    const e = {};
+    if (!String(v.university || '').trim()) e.university = 'Enter the university name.';
+    if (!String(v.program || '').trim()) e.program = 'Enter the program, for example "MS Computer Science".';
+    if (!String(v.deadline || '').trim()) e.deadline = 'Enter the deadline as YYYY-MM-DD, for example 2026-12-15.';
+    else if (!U.isValidDate(v.deadline)) e.deadline = 'This is not a real date. Use YYYY-MM-DD, for example 2026-12-15.';
+    const n = Number(v.lettersNeeded);
+    if (v.lettersNeeded !== '' && v.lettersNeeded != null && (!Number.isInteger(n) || n < 1 || n > 10)) e.lettersNeeded = 'Enter a whole number from 1 to 10.';
+    return e;
+  };
+
+  /** v: request fields. editingId: id being edited (to ignore itself in the duplicate check). */
+  S.validateRequest = function (v, editingId) {
+    const e = {};
+    if (!v.recommenderId) e.recommenderId = 'Choose a recommender, or add a new one.';
+    if (!v.applicationId) e.applicationId = 'Choose a program, or add a new one.';
+    if (!S.STATUSES.includes(v.status)) e.status = 'Choose a status.';
+    if (v.status && v.status !== 'not_asked') {
+      if (!String(v.askedOn || '').trim()) e.askedOn = 'Enter the date you sent the request email (YYYY-MM-DD). Not sent yet? Choose "Not asked yet".';
+      else if (!U.isValidDate(v.askedOn)) e.askedOn = 'This is not a real date. Use YYYY-MM-DD, for example 2026-11-20.';
+      else if (U.diffDays(v.askedOn, S.today()) > 0) e.askedOn = 'This date is in the future. Enter the day you actually sent the email.';
+    }
+    if (v.recommenderId && v.applicationId && !v.newRecommender && !v.newApplication) {
+      const dup = state.requests.find(function (r) {
+        return r.id !== editingId && r.recommenderId === v.recommenderId && r.applicationId === v.applicationId;
+      });
+      if (dup) e.recommenderId = 'You already have a request for this recommender and program. Open it from My letters to change it.';
+    }
+    return e;
+  };
+
+  S.STATUSES = ['not_asked', 'asked', 'reminded', 'agreed', 'submitted', 'declined'];
+
+  /* ---------- Undo ---------- */
+  /** Runs fn, then returns a function that restores the state from before it ran. */
+  S.undoable = function (fn) {
+    const before = U.deepCopy(state);
+    fn();
+    return function () { state = before; save(); };
+  };
+
+  /* ---------- Recommenders / applications ---------- */
+  function clean(o, keys) { const r = {}; keys.forEach(function (k) { r[k] = typeof o[k] === 'string' ? o[k].trim() : (o[k] == null ? '' : o[k]); }); return r; }
+
+  S.addRecommender = function (v, silent) {
+    const r = Object.assign({ id: U.uid('rec') }, clean(v, ['name', 'title', 'salutation', 'email', 'relationship', 'courses', 'notes']));
+    state.recommenders.push(r);
+    if (!silent) save();
+    return r;
+  };
+  S.updateRecommender = function (id, v) {
+    const r = S.findRecommender(id);
+    Object.assign(r, clean(v, ['name', 'title', 'salutation', 'email', 'relationship', 'courses', 'notes']));
+    save();
+  };
+  S.deleteRecommender = function (id) {
+    return S.undoable(function () {
+      state.recommenders = state.recommenders.filter(function (r) { return r.id !== id; });
+      state.requests = state.requests.filter(function (r) { return r.recommenderId !== id; });
+      save();
+    });
+  };
+
+  S.addApplication = function (v, silent) {
+    const a = Object.assign({ id: U.uid('app') }, clean(v, ['university', 'program', 'degree', 'deadline', 'portalUrl', 'notes']));
+    a.lettersNeeded = v.lettersNeeded === '' || v.lettersNeeded == null ? 3 : Number(v.lettersNeeded);
+    state.applications.push(a);
+    if (!silent) save();
+    return a;
+  };
+  S.updateApplication = function (id, v) {
+    const a = S.findApplication(id);
+    Object.assign(a, clean(v, ['university', 'program', 'degree', 'deadline', 'portalUrl', 'notes']));
+    a.lettersNeeded = v.lettersNeeded === '' || v.lettersNeeded == null ? 3 : Number(v.lettersNeeded);
+    save();
+  };
+  S.deleteApplication = function (id) {
