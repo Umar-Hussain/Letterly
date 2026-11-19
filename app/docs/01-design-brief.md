@@ -43,3 +43,53 @@ Key scenarios
 | US6 | understand how ranking works | Every card has a reason; detail page lists each factor with points | N3 |
 | US7 | get a follow-up draft | Editable, copyable, tone-selectable, no pressure wording | R3 |
 | US8 | change status and see re-ranking | Status change re-ranks instantly; undo available | R2 |
+| US9 | snooze or dismiss a suggestion | Snoozed/dismissed items drop below active ones; reversible | R3 |
+| US10 | control reminders | Off / daily digest / urgent only / weekly; browser notification is opt-in | R3 |
+| US11 | keep my data | Saved on this device; export/import JSON; sample data on first run | — |
+| US12 | use it with keyboard and screen reader | Skip link, labels, live-region toasts, error summary, 4.5:1 text contrast | R5 |
+
+## 3. Data model
+
+```
+Student   { name, email }                      (profile)
+Recommender { id, name, title, salutation, email, relationship, courses, notes }
+Application { id, university, program, degree, deadline, lettersNeeded, portalUrl, notes }
+LetterRequest { id, recommenderId, applicationId, status, askedOn, repliedOn,
+                agreedOn, submittedOn, followUps[{on,note}], snoozedUntil,
+                dismissedStatus, notes, history[{on,status,note}], createdOn }
+Settings  { reminderMode, browserNotify, lastNudgeDay, testDate }
+status ∈ not_asked | asked | reminded | agreed | submitted | declined
+```
+Responsiveness is **derived**, never typed: average days from "asked" to reply for that recommender (a long silent wait counts as a slow sample).
+
+## 4. Screens and flows (hub-and-spoke, D4 §A1; Guide §Phase 3.3)
+
+```
+              ┌─ Add / edit letter request ─ Email draft
+My letters ◄──┼─ Letter detail ─────────────┘
+ (hub)        ├─ Recommenders (list, add/edit)
+              ├─ Applications (list, add/edit)
+              └─ Settings (reminders, data) ─ How priority works
+```
+
+| Screen | Course principles applied |
+|--------|---------------------------|
+| **My letters (hub)** | Hub-and-spoke (Guide 3.3); status visible without asking (N1); risk shown as words + symbol, never colour alone (D4 B2, D5 A-02); reason inline on the card (D5 A-06) |
+| **Letter detail** | Recognition over recall; suggestion explained (heuristic: visibility of system status); "wait" shown with a reason and the button still available (D5 A-05); "Follow-up sent [date]" visible (D5 A-10) |
+| **Add/edit request** | Form fill-in suits repeated data entry (Guide 3.1); labels above fields (Gestalt proximity, 3.4); buttons say what happens next: *Save and finish* / *Save, then add another* (D5 A-03); confirmation toast with `role=status` (D5 A-01); plain `YYYY-MM-DD` input, no popup that traps focus (D5 A-04) |
+| **Email draft** | User control and freedom: editable, nothing sent automatically; polite wording supports N1 and R3 |
+| **Recommenders / Applications** | Consistency; error prevention (duplicate request check) |
+| **Settings** | User control over reminders (helpful, not annoying); data portability |
+| **How priority works** | Transparency builds trust (N3); explains every constant, marks assumptions |
+
+All screens: seven component states (default, focus, hover, active, disabled, loading, empty — Guide 4.1), 48 px touch targets (Guide 3.2), errors as `role=alert` with focus moved to the summary (D5 A-07), undo instead of "are you sure" where possible (Guide 4.3).
+
+## 5. Follow-up priority logic (rule-based, transparent)
+
+Score 0–100 = **deadline pressure + silence + status + recommender responsiveness**.
+
+*Slack* = days to deadline − days the letter usually still needs (assumed: not asked 14, asked/reminded 7, agreed 4 — **outside course material**, same approach as D4's risk rule and shown on screen as an assumption).
+
+| Factor | Points |
+|--------|--------|
+| Deadline pressure (by slack) | overdue 50 · ≤0 → 50 · ≤3 → 38 · ≤7 → 26 · ≤14 → 15 · ≤30 → 6 · else 1 |
