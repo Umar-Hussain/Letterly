@@ -68,3 +68,93 @@
   E.responsiveness = function (state, recId, today) {
     const samples = [];
     state.requests.forEach(function (r) {
+      if (r.recommenderId !== recId || !r.askedOn) return;
+      if (r.repliedOn) {
+        const d = U.diffDays(r.repliedOn, r.askedOn);
+        if (d >= 0) samples.push(d);
+      } else if (r.status === 'asked' || r.status === 'reminded') {
+        const w = U.diffDays(today, r.askedOn);
+        if (w >= 7) samples.push(w); // a long silence counts as a slow sample
+      }
+    });
+    if (!samples.length) return { level: 'unknown', avg: null, n: 0, label: 'No reply history yet' };
+    const avg = samples.reduce(function (a, b) { return a + b; }, 0) / samples.length;
+    const level = avg <= 3 ? 'fast' : avg <= 7 ? 'average' : 'slow';
+    const rounded = Math.round(avg);
+    const words = { fast: 'Usually replies quickly', average: 'Usually replies in about a week', slow: 'Often slow to reply' };
+    return { level: level, avg: avg, n: samples.length, label: words[level] + ' (about ' + U.plural(rounded, 'day') + ', from ' + U.plural(samples.length, 'request') + ')' };
+  };
+
+  /** Work out the score, risk level, suggested action and reason for one request. */
+  E.evaluate = function (req, ctx) {
+    const today = ctx.today, rec = ctx.rec, app = ctx.app;
+    const resp = ctx.resp || { level: 'unknown', avg: null, n: 0 };
+    const n = U.recName(rec);
+    const prog = app ? app.program + ' at ' + app.university : 'this program';
+    const daysLeft = app && U.isValidDate(app.deadline) ? U.diffDays(app.deadline, today) : 999;
+    const lc = lastContact(req);
+    const since = lc ? Math.max(0, U.diffDays(today, lc)) : 0;
+    const status = req.status;
+    const followCount = (req.followUps || []).length;
+
+    const out = {
+      req: req, rec: rec, app: app, status: status, daysLeft: daysLeft, since: since,
+      lastContact: lc, resp: resp, factors: [], nextCheck: null, followCount: followCount,
+      action: { type: 'none', label: '', due: false }, reason: '', score: 0
+    };
+    let score = 0;
+    function add(label, pts, detail) { out.factors.push({ label: label, pts: pts, detail: detail }); score += pts; }
+
+    if (status === 'submitted') {
+      out.level = E.DONE_LEVEL;
+      out.score = 0;
+      out.action = { type: 'done', label: 'Nothing to do', due: false };
+      out.reason = n + ' submitted this letter' + (req.submittedOn ? ' on ' + U.formatDate(req.submittedOn) : '') + '. A short thank-you note is a kind finish.';
+      return finish(out, req, today);
+    }
+
+    if (status === 'declined') {
+      const p = pressure(daysLeft, E.NEED.not_asked);
+      add('Recommender declined', 30,n + ' said no, so you need another recommender.');
+      add('Deadline pressure', p.pts, p.detail);
+      out.action = { type: 'replace', label: 'Ask someone else', due: true };
+      out.reason = n + ' declined and the deadline for ' + prog + ' ' + deadlineIs(daysLeft) + '. Choose another recommender soon so they have time to write.';
+      return finish(out, req, today, score);
+    }
+
+    if (daysLeft < 0) {
+      add('Deadline passed', 50, 'The deadline was ' + U.plural(-daysLeft, 'day') + ' ago.');
+      add('Letter not marked submitted', 45, 'This letter is not marked as submitted.');
+      out.action = { type: 'contact_program', label: 'Contact the program', due: true };
+      out.reason = 'The deadline for ' + prog + ' passed ' + U.plural(-daysLeft, 'day') + ' ago and this letter is not marked submitted. Check the portal, then ask the program if a late letter is accepted.';
+      return finish(out, req, today, score);
+    }
+
+    const need = E.NEED[status] || 7;
+    const p = pressure(daysLeft, need);
+    add('Deadline pressure', p.pts, p.detail);
+
+    if (status === 'not_asked') {
+      add('Not asked yet', 20, 'You have not sent the request email yet.');
+      const askBy = U.addDays(app.deadline, -E.NEED.not_asked);
+      out.nextCheck = askBy;
+      if (daysLeft <= 21) {
+        const tight = p.slack <= 0;
+        out.action = { type: 'ask', label: tight ? 'Ask today' : 'Ask by ' + U.formatShort(askBy), due: true };
+        out.reason = tight
+          ? 'You have not asked ' + n + ' yet and the deadline ' + deadlineIs(daysLeft) + '. Most recommenders like about 2 weeks: ask today and say the timing is short.'
+          : 'You have not asked ' + n + ' yet and the deadline ' + deadlineIs(daysLeft) + '. Ask by ' + U.formatDate(askBy) + ' to give about 2 weeks.';
+      } else {
+        out.action = { type: 'ask', label: 'Ask by ' + U.formatShort(askBy), due: false };
+        out.reason = 'No rush yet: the deadline ' + deadlineIs(daysLeft) + '. Plan to ask ' + n + ' by ' + U.formatDate(askBy) + '.';
+      }
+      return finish(out, req, today, score);
+    }
+
+    if (status === 'asked' || status === 'reminded') {
+      let threshold = E.SILENCE[resp.level] || 6;
+      let cooldown = E.COOLDOWN;
+      if (p.slack <= 7) threshold = Math.min(threshold, 4);
+      if (daysLeft <= 2) { threshold = 1; cooldown = 1; }
+      const silencePts = since >= 14 ? 30 : since >= 10 ? 24 : since >= 7 ? 18 : since >= 4 ? 10 : since >= 2 ? 4 : 0;
+      add('Silence since your last message', silencePts, 'Your last message was ' + (since === 0 ? 'today' : U.plural(since, 'day') + ' ago') + ' and there is no reply yet.');
