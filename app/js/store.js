@@ -298,3 +298,84 @@
   /* ---------- Settings / profile ---------- */
   S.updateSettings = function (patch) { Object.assign(state.settings, patch); save(); };
   S.updateProfile = function (patch) { Object.assign(state.profile, patch); state.meta.sample = state.meta.sample; save(); };
+
+  /* ---------- Whole-data operations ---------- */
+  S.loadSample = function () {
+    return S.undoable(function () {
+      const keepSettings = state.settings;
+      state = S.sampleData();
+      state.settings = Object.assign(state.settings, { reminderMode: keepSettings.reminderMode, browserNotify: keepSettings.browserNotify, testDate: keepSettings.testDate });
+      save();
+    });
+  };
+  S.clearAll = function () {
+    return S.undoable(function () {
+      const keepSettings = state.settings;
+      state = blank();
+      state.settings = keepSettings;
+      save();
+    });
+  };
+  S.clearSampleFlag = function () { state.meta.sample = false; save(); };
+
+  S.exportJSON = function () {
+    const out = U.deepCopy(state);
+    out.exportedAt = new Date().toISOString();
+    return JSON.stringify(out, null, 2);
+  };
+
+  /** Checks imported data and returns {ok, state} or {ok:false, error}. Never trusts the file. */
+  S.validateImport = function (obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, error: 'This file is not a Letterly export.' };
+    if (obj.version !== 1) return { ok: false, error: 'This file is from a different version of Letterly (version ' + obj.version + ').' };
+    if (!Array.isArray(obj.recommenders) || !Array.isArray(obj.applications) || !Array.isArray(obj.requests)) return { ok: false, error: 'The file is missing the lists of recommenders, applications or requests.' };
+    const s = blank();
+    const str = function (v) { return typeof v === 'string' ? v : ''; };
+    const date = function (v) { return typeof v === 'string' && U.isValidDate(v) ? v : ''; };
+    s.meta.sample = !!(obj.meta && obj.meta.sample);
+    if (obj.profile) s.profile = { name: str(obj.profile.name), email: str(obj.profile.email) };
+    if (obj.settings) {
+      const m = obj.settings.reminderMode;
+      s.settings.reminderMode = ['off', 'daily', 'urgent', 'weekly'].includes(m) ? m : 'daily';
+      s.settings.browserNotify = !!obj.settings.browserNotify;
+      s.settings.lastNudgeDay = date(obj.settings.lastNudgeDay);
+      s.settings.testDate = date(obj.settings.testDate);
+    }
+    const recIds = {}, appIds = {};
+    for (let i = 0; i < obj.recommenders.length; i++) {
+      const r = obj.recommenders[i];
+      if (!r || !str(r.id) || !str(r.name).trim()) return { ok: false, error: 'Recommender ' + (i + 1) + ' has no id or name.' };
+      recIds[r.id] = true;
+      s.recommenders.push({ id: r.id, name: str(r.name), title: str(r.title), salutation: str(r.salutation), email: str(r.email), relationship: str(r.relationship), courses: str(r.courses), notes: str(r.notes) });
+    }
+    for (let i = 0; i < obj.applications.length; i++) {
+      const a = obj.applications[i];
+      if (!a || !str(a.id) || !str(a.university).trim() || !date(a.deadline)) return { ok: false, error: 'Application ' + (i + 1) + ' needs an id, a university and a valid deadline (YYYY-MM-DD).' };
+      appIds[a.id] = true;
+      const ln = Number(a.lettersNeeded);
+      s.applications.push({ id: a.id, university: str(a.university), program: str(a.program), degree: str(a.degree), deadline: a.deadline, lettersNeeded: Number.isInteger(ln) && ln >= 1 && ln <= 10 ? ln : 3, portalUrl: str(a.portalUrl), notes: str(a.notes) });
+    }
+    for (let i = 0; i < obj.requests.length; i++) {
+      const q = obj.requests[i];
+      if (!q || !str(q.id) || !recIds[q.recommenderId] || !appIds[q.applicationId] || !S.STATUSES.includes(q.status)) return { ok: false, error: 'Letter request ' + (i + 1) + ' is missing a recommender, a program or a valid status.' };
+      s.requests.push({
+        id: q.id, recommenderId: q.recommenderId, applicationId: q.applicationId, status: q.status,
+        askedOn: date(q.askedOn), repliedOn: date(q.repliedOn), agreedOn: date(q.agreedOn), submittedOn: date(q.submittedOn),
+        followUps: (Array.isArray(q.followUps) ? q.followUps : []).filter(function (f) { return f && date(f.on); }).map(function (f) { return { on: f.on, note: str(f.note) }; }),
+        snoozedUntil: date(q.snoozedUntil), dismissedStatus: S.STATUSES.includes(q.dismissedStatus) ? q.dismissedStatus : '',
+        notes: str(q.notes), createdOn: date(q.createdOn),
+        history: (Array.isArray(q.history) ? q.history : []).filter(function (h) { return h && date(h.on) && S.STATUSES.includes(h.status); }).map(function (h) { return { on: h.on, status: h.status, note: str(h.note) }; })
+      });
+    }
+    return { ok: true, state: s };
+  };
+
+  S.importJSON = function (text) {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'This file is not valid JSON. Choose a file that was exported from Letterly.' }; }
+    const check = S.validateImport(obj);
+    if (!check.ok) return check;
+    const undo = S.undoable(function () { state = check.state; save(); });
+    return { ok: true, undo: undo, counts: { recommenders: state.recommenders.length, applications: state.applications.length, requests: state.requests.length } };
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
