@@ -48,3 +48,6 @@
 1. Run the usability kit with 5–8 students; fix by severity, retest T1–T4.
 2. Keyboard-only and NVDA passes; fix anything that blocks R5.
 3. Tune the rule numbers from what participants say ("too early / too late to nudge").
+4. Optional: let students edit lead times; add a calendar (.ics) export of next check-in dates.
+5. Record the 5-minute review video: context, requirement, core workflow, error and recovery, accessibility and limits (Guide §6.2).
+6. **Disclose AI use** in your D6 AI-use note (the earlier deliverables had one): which parts of Letterly were generated with Claude, what you checked and what you changed.
