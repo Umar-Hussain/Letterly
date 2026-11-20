@@ -378,3 +378,48 @@
       '<p class="muted" id="perm-text">' + esc(permText) + ' Notifications only appear while Letterly is open in a browser tab.</p>' +
       '<div class="btn-row"><button type="submit" class="btn btn-primary">Save reminder settings</button>' +
       (s.browserNotify
+        ? '<button type="button" class="btn btn-secondary" data-action="notify-off">Turn off browser notifications</button>'
+        : '<button type="button" class="btn btn-secondary" data-action="notify-on"' + (perm === 'unsupported' || perm === 'denied' ? ' disabled' : '') + '>Allow browser notifications</button>') + '</div></form></section>';
+
+    h += '<section aria-labelledby="date-h"><h2 id="date-h">Test date</h2><p>For demos and usability tests: pretend it is another day and watch the list re-rank. Leave empty to use the real date.</p>' +
+      '<form data-form="testdate" novalidate>' + UI.field({ id: 'testDate', label: 'Pretend today is', value: s.testDate, inputmode: 'numeric', placeholder: 'YYYY-MM-DD', hint: 'Type the date as YYYY-MM-DD. Real today is ' + U.toISO(new Date()) + '.' }) +
+      '<div class="btn-row"><button type="submit" class="btn btn-primary">Use this date</button><button type="button" class="btn btn-secondary" data-action="reset-date">Go back to the real date</button></div></form></section>';
+
+    h += '<section aria-labelledby="data-h"><h2 id="data-h">Your data</h2><p>Everything is stored only in this browser on this device. Export a copy to back it up or move it.</p>' +
+      '<div class="btn-row"><button type="button" class="btn btn-primary" data-action="export">Export my data</button>' +
+      '<button type="button" class="btn btn-secondary" data-action="import-click">Import data from a file</button>' +
+      '<input type="file" id="import-file" accept="application/json,.json" hidden>' +
+      '<button type="button" class="btn btn-secondary" data-action="load-sample">Load sample data</button>' +
+      '<button type="button" class="btn btn-danger" data-action="clear-all">Delete all my data</button></div>' +
+      '<p class="muted">Importing replaces what is here. You can undo right afterwards.</p></section>';
+    h += '<p><a href="#/how">How priority is worked out</a></p>';
+    return { title: 'Settings', html: h };
+  };
+
+  /* ---------- How priority works ---------- */
+  V.how = function () {
+    const need = E.NEED;
+    let h = banners() + '<h1 id="page-title" tabindex="-1">How priority is worked out</h1>' +
+      '<p class="lead">Letterly uses simple rules you can check. There is no hidden scoring. Every card and every detail page shows the reason in plain words.</p>' +
+      '<section aria-labelledby="h1"><h2 id="h1">1. Score from 0 to 100</h2><table class="table"><thead><tr><th scope="col">What counts</th><th scope="col">Points</th></tr></thead><tbody>' +
+      '<tr><th scope="row">Deadline pressure (days to deadline minus days the letter usually needs)</th><td>No spare time or overdue: 50. Up to 3 spare days: 38. Up to 7: 26. Up to 14: 15. Up to 30: 6. More: 1.</td></tr>' +
+      '<tr><th scope="row">Silence since your last message (asked or reminded)</th><td>2 days: 4. 4 days: 10. 7 days: 18. 10 days: 24. 14 days or more: 30.</td></tr>' +
+      '<tr><th scope="row">Not asked yet</th><td>20</td></tr>' +
+      '<tr><th scope="row">Agreed, but no news</th><td>5 days: 6. 10 days or more: 12.</td></tr>' +
+      '<tr><th scope="row">How this recommender usually replies</th><td>Slow: 10. Unknown: 4. Average: 2. Fast: 0.</td></tr>' +
+      '<tr><th scope="row">Recommender declined</th><td>30, plus deadline pressure for finding someone else</td></tr></tbody></table>' +
+      '<p>Risk levels: 70 or more is <strong>Urgent</strong>, 50 or more <strong>High</strong>, 30 or more <strong>Medium</strong>, below that <strong>Low</strong>.</p></section>' +
+      '<section aria-labelledby="h2"><h2 id="h2">2. Days a letter usually still needs (our assumption)</h2><p>Not asked yet: ' + need.not_asked + ' days. Asked or reminded: ' + need.asked + ' days. Agreed: ' + need.agreed + ' days. These are estimates, not facts about your recommender.</p></section>' +
+      '<section aria-labelledby="h3"><h2 id="h3">3. Polite follow-up rules</h2><ul>' +
+      '<li>Letterly never suggests writing again within ' + E.COOLDOWN + ' days of your last message. In the last 2 days before a deadline it allows 1 day.</li>' +
+      '<li>It suggests a follow-up after ' + E.SILENCE.fast + ' days of silence for fast repliers, ' + E.SILENCE.slow + ' for slow ones and ' + E.SILENCE.average + ' for the rest. When time is short, after at most 4 days.</li>' +
+      '<li>After ' + E.MAX_FOLLOWUPS + ' follow-ups it suggests lining up a backup recommender.</li>' +
+      '<li>You can snooze or dismiss any suggestion. A dismissed suggestion returns only if the status changes.</li></ul></section>' +
+      '<section aria-labelledby="h4"><h2 id="h4">4. What Letterly cannot know</h2><p>It cannot see your inbox or the application portal. It only knows what you tell it, so keep statuses up to date.</p></section>';
+    return { title: 'How priority works', html: h };
+  };
+
+  V.notFound = function () {
+    return { title: 'Not found', html: '<h1 id="page-title" tabindex="-1">We could not find that page</h1><p>It may have been deleted.</p><a class="btn btn-primary" href="#/">Go to My letters</a>' };
+  };
+})(window);
