@@ -238,3 +238,143 @@
       '<button type="button" class="btn btn-danger" data-action="delete-request" data-id="' + id + '">Delete this letter</button></div>';
     return { title: U.recName(rec) + ' letter', html: h };
   };
+
+  /* ---------- Email draft ---------- */
+  V.draft = function (id) {
+    const st = S.get();
+    const req = S.findRequest(id);
+    if (!req) return V.notFound();
+    const rec = S.findRecommender(req.recommenderId), app = S.findApplication(req.applicationId);
+    const item = E.evaluate(req, { today: S.today(), rec: rec, app: app, resp: E.responsiveness(st, req.recommenderId, S.today()) });
+    const kind = M.defaultKind(item);
+    const d = M.build({ kind: kind, tone: 'warm', student: st.profile, rec: rec, app: app, req: req, mentionDeadline: true, offerMaterials: true, easyOut: true });
+
+    let h = banners();
+    h += '<p class="back"><a href="#/request/' + id + '">&larr; Back to this letter</a></p>';
+    h += '<h1 id="page-title" tabindex="-1">Email to ' + esc(U.recName(rec)) + '</h1>';
+    h += '<p class="lead">Letterly writes a polite first draft. Edit it, copy it, and send it from your own email. Nothing is sent from this page.</p>';
+    if (!st.profile.name) h += '<div class="banner banner-warn" role="note">Your name is not set, so the email is signed "[Your name]". <a href="#/settings">Add your name in Settings</a>.</div>';
+    h += '<form id="draft-form" data-form="draft" data-id="' + id + '" novalidate>' +
+      '<fieldset class="group"><legend>Draft options</legend>' +
+      UI.select({ id: 'kind', label: 'Type of email', value: kind, options: Object.keys(M.KINDS).map(function (k) { return { value: k, label: M.KINDS[k] }; }) }) +
+      UI.select({ id: 'tone', label: 'Tone', value: 'warm', options: Object.keys(M.TONES).map(function (k) { return { value: k, label: M.TONES[k] }; }) }) +
+      '<div class="checks"><label class="check"><input type="checkbox" id="mentionDeadline" checked> Mention the deadline</label>' +
+      '<label class="check"><input type="checkbox" id="offerMaterials" checked> Offer to resend my materials</label>' +
+      '<label class="check"><input type="checkbox" id="easyOut" checked> Make it easy to say no</label></div>' +
+      '<p class="hint">Changing an option rewrites the draft below.</p></fieldset>' +
+      '<div class="field"><label for="subject">Subject</label><input id="subject" type="text" value="' + esc(d.subject) + '" autocomplete="off"></div>' +
+      '<div class="field"><label for="body">Message (you can edit this)</label><textarea id="body" rows="14">' + esc(d.body) + '</textarea></div>' +
+      '<div class="btn-row"><button type="button" class="btn btn-primary" data-action="copy-draft">Copy email text</button>' +
+      '<a class="btn btn-secondary" id="mailto-link" href="' + esc(M.mailto(rec.email, d.subject, d.body)) + '">Open in my email app</a></div>' +
+      '<section class="panel" aria-labelledby="log-h"><h2 id="log-h">After you send it</h2><p>Tell Letterly so it can update your list and work out the next check-in.</p>' +
+      '<button type="button" class="btn btn-secondary" data-action="log-sent" data-id="' + id + '">I sent it: log it</button></section></form>';
+    return { title: 'Email to ' + U.recName(rec), html: h };
+  };
+
+  /* ---------- Recommenders ---------- */
+  V.recommenders = function () {
+    const st = S.get();
+    const today = S.today();
+    let h = banners() + '<h1 id="page-title" tabindex="-1">Recommenders</h1>';
+    if (!st.recommenders.length) {
+      h += '<section class="empty"><h2>No recommenders yet</h2><p>Add the teachers who are writing letters for you. You can also add them while logging a letter request.</p><a class="btn btn-primary" href="#/recommenders/new">Add a recommender</a></section>';
+      return { title: 'Recommenders', html: h };
+    }
+    h += '<ul class="cards">' + st.recommenders.map(function (r) {
+      const resp = E.responsiveness(st, r.id, today);
+      const n = st.requests.filter(function (q) { return q.recommenderId === r.id; }).length;
+      return '<li class="card"><h2 class="card-title">' + esc(U.recName(r)) + '</h2>' +
+        '<p class="meta">' + esc(r.relationship || 'Relationship not set') + ' &middot; <a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a></p>' +
+        (r.courses ? '<p>Courses: ' + esc(r.courses) + '</p>' : '') +
+        '<p>' + esc(resp.label) + '. ' + U.plural(n, 'letter request') + '.</p>' +
+        (r.notes ? '<p class="muted">' + esc(r.notes) + '</p>' : '') +
+        '<div class="btn-row"><a class="btn btn-small btn-secondary" href="#/request/new?rec=' + encodeURIComponent(r.id) + '">Add a letter request</a>' +
+        '<a class="btn btn-small btn-secondary" href="#/recommenders/' + r.id + '/edit">Edit</a>' +
+        '<button type="button" class="btn btn-small btn-danger" data-action="delete-recommender" data-id="' + r.id + '">Delete</button></div></li>';
+    }).join('') + '</ul><div class="btn-row"><a class="btn btn-primary" href="#/recommenders/new">Add a recommender</a></div>';
+    return { title: 'Recommenders', html: h };
+  };
+
+  V.recommenderForm = function (id) {
+    const editing = id ? S.findRecommender(id) : null;
+    if (id && !editing) return V.notFound();
+    const v = editing || { name: '', title: 'Dr.', salutation: '', email: '', relationship: '', courses: '', notes: '' };
+    let h = banners() + '<p class="back"><a href="#/recommenders">&larr; Back to Recommenders</a></p>' +
+      '<h1 id="page-title" tabindex="-1">' + (editing ? 'Edit recommender' : 'Add a recommender') + '</h1>' +
+      '<form id="rec-form" data-form="recommender" data-id="' + esc(id || '') + '" novalidate>' +
+      UI.field({ id: 'name', label: 'Name', required: true, value: v.name, placeholder: 'Maya Hassan' }) +
+      UI.select({ id: 'title', label: 'Title', value: v.title, options: [{ value: '', label: 'None' }, { value: 'Dr.', label: 'Dr.' }, { value: 'Prof.', label: 'Prof.' }, { value: 'Mr.', label: 'Mr.' }, { value: 'Ms.', label: 'Ms.' }] }) +
+      UI.field({ id: 'email', label: 'Email', required: true, type: 'email', value: v.email, placeholder: 'name@university.edu', autocomplete: 'off' }) +
+      UI.field({ id: 'relationship', label: 'Relationship to you', value: v.relationship, hint: 'For example: thesis supervisor, course instructor, lab mentor.' }) +
+      UI.field({ id: 'courses', label: 'Courses they taught you', value: v.courses, hint: 'Separate several courses with semicolons. The first one can appear in your request email.' }) +
+      UI.field({ id: 'salutation', label: 'How you greet them in emails', value: v.salutation, hint: 'For example "Dr. Hassan". Leave empty and Letterly will use their title and last name.' }) +
+      UI.field({ id: 'notes', label: 'Notes', multiline: true, value: v.notes }) +
+      '<div class="btn-row"><button type="submit" class="btn btn-primary">' + (editing ? 'Save changes' : 'Save recommender') + '</button><a class="btn btn-ghost" href="#/recommenders">Cancel</a></div></form>';
+    return { title: editing ? 'Edit recommender' : 'Add a recommender', html: h };
+  };
+
+  /* ---------- Applications ---------- */
+  V.applications = function () {
+    const st = S.get();
+    const today = S.today();
+    let h = banners() + '<h1 id="page-title" tabindex="-1">Programs</h1>';
+    if (!st.applications.length) {
+      h += '<section class="empty"><h2>No programs yet</h2><p>A program is one application: a university, a degree and a deadline.</p><a class="btn btn-primary" href="#/applications/new">Add a program</a></section>';
+      return { title: 'Programs', html: h };
+    }
+    const apps = st.applications.slice().sort(function (a, b) { return U.diffDays(a.deadline, b.deadline); });
+    h += '<ul class="cards">' + apps.map(function (a) {
+      const reqs = st.requests.filter(function (q) { return q.applicationId === a.id; });
+      const sub = reqs.filter(function (q) { return q.status === 'submitted'; }).length;
+      const toAdd = Math.max(0, (a.lettersNeeded || 0) - reqs.filter(function (q) { return q.status !== 'declined'; }).length);
+      const dl = U.diffDays(a.deadline, today);
+      return '<li class="card"><h2 class="card-title">' + esc(a.program) + '</h2>' +
+        '<p class="meta">' + esc(a.university) + ' &middot; ' + esc(a.degree) + '</p>' +
+        '<p>Deadline <strong>' + esc(U.formatDate(a.deadline)) + '</strong> (' + esc(U.relDays(dl)) + ')</p>' +
+        '<p>' + sub + ' of ' + a.lettersNeeded + ' letters submitted.' + (toAdd ? ' <strong>' + U.plural(toAdd, 'more request') + ' to add.</strong>' : '') + '</p>' +
+        '<div class="btn-row"><a class="btn btn-small btn-secondary" href="#/request/new?app=' + encodeURIComponent(a.id) + '">Add a letter request</a>' +
+        '<a class="btn btn-small btn-secondary" href="#/applications/' + a.id + '/edit">Edit</a>' +
+        '<button type="button" class="btn btn-small btn-danger" data-action="delete-application" data-id="' + a.id + '">Delete</button></div></li>';
+    }).join('') + '</ul><div class="btn-row"><a class="btn btn-primary" href="#/applications/new">Add a program</a></div>';
+    return { title: 'Programs', html: h };
+  };
+
+  V.applicationForm = function (id) {
+    const editing = id ? S.findApplication(id) : null;
+    if (id && !editing) return V.notFound();
+    const v = editing || { university: '', program: '', degree: "Master's", deadline: '', lettersNeeded: 3, portalUrl: '', notes: '' };
+    let h = banners() + '<p class="back"><a href="#/applications">&larr; Back to Programs</a></p>' +
+      '<h1 id="page-title" tabindex="-1">' + (editing ? 'Edit program' : 'Add a program') + '</h1>' +
+      '<form id="app-form" data-form="application" data-id="' + esc(id || '') + '" novalidate>' +
+      UI.field({ id: 'university', label: 'University', required: true, value: v.university, placeholder: 'Northbridge University' }) +
+      UI.field({ id: 'program', label: 'Program', required: true, value: v.program, placeholder: 'MS Computer Science' }) +
+      UI.select({ id: 'degree', label: 'Degree', value: v.degree, options: [{ value: "Master's", label: "Master's" }, { value: 'PhD', label: 'PhD' }, { value: 'Other', label: 'Other' }] }) +
+      UI.field({ id: 'deadline', label: 'Deadline for the letters', required: true, value: v.deadline, inputmode: 'numeric', placeholder: 'YYYY-MM-DD', hint: 'Type the date as YYYY-MM-DD, for example ' + U.addDays(S.today(), 30) + '.' }) +
+      UI.field({ id: 'lettersNeeded', label: 'Letters needed', value: String(v.lettersNeeded), inputmode: 'numeric', hint: 'How many recommendation letters this program asks for.' }) +
+      UI.field({ id: 'portalUrl', label: 'Application portal link', value: v.portalUrl, type: 'url', placeholder: 'https://', hint: 'Used in reminder emails so your recommender can find the upload page.' }) +
+      UI.field({ id: 'notes', label: 'Notes', multiline: true, value: v.notes }) +
+      '<div class="btn-row"><button type="submit" class="btn btn-primary">' + (editing ? 'Save changes' : 'Save program') + '</button><a class="btn btn-ghost" href="#/applications">Cancel</a></div></form>';
+    return { title: editing ? 'Edit program' : 'Add a program', html: h };
+  };
+
+  /* ---------- Settings ---------- */
+  V.settings = function () {
+    const st = S.get();
+    const s = st.settings;
+    const perm = LL.notify.permission();
+    const permText = perm === 'unsupported' ? 'This browser does not support notifications.' : perm === 'granted' ? 'Browser notifications are allowed.' : perm === 'denied' ? 'Notifications are blocked in your browser settings. Allow them there to turn this on.' : 'Browser notifications are not allowed yet.';
+    let h = banners() + '<h1 id="page-title" tabindex="-1">Settings</h1>';
+
+    h += '<section aria-labelledby="me-h"><h2 id="me-h">Your details</h2><form data-form="profile" novalidate>' +
+      UI.field({ id: 'pname', label: 'Your name', value: st.profile.name, hint: 'Used to sign your emails.', autocomplete: 'name' }) +
+      UI.field({ id: 'pemail', label: 'Your email', value: st.profile.email, type: 'email', autocomplete: 'email' }) +
+      '<div class="btn-row"><button type="submit" class="btn btn-primary">Save my details</button></div></form></section>';
+
+    h += '<section aria-labelledby="rem-h"><h2 id="rem-h">Reminders</h2><p>Letterly never emails you. Reminders appear in this app, and optionally as one browser notification.</p>' +
+      '<form data-form="reminders" novalidate><fieldset class="group"><legend>How often should Letterly nudge you?</legend>' +
+      Object.keys(LL.notify.MODES).map(function (k) {
+        return '<label class="check"><input type="radio" name="reminderMode" value="' + k + '"' + (s.reminderMode === k ? ' checked' : '') + '> ' + esc(LL.notify.MODES[k]) + '</label>';
+      }).join('') + '</fieldset>' +
+      '<p class="muted" id="perm-text">' + esc(permText) + ' Notifications only appear while Letterly is open in a browser tab.</p>' +
+      '<div class="btn-row"><button type="submit" class="btn btn-primary">Save reminder settings</button>' +
+      (s.browserNotify
