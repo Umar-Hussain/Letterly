@@ -178,3 +178,123 @@
     save();
   };
   S.deleteApplication = function (id) {
+    return S.undoable(function () {
+      state.applications = state.applications.filter(function (a) { return a.id !== id; });
+      state.requests = state.requests.filter(function (r) { return r.applicationId !== id; });
+      save();
+    });
+  };
+
+  S.findRecommender = function (id) { return state.recommenders.find(function (r) { return r.id === id; }); };
+  S.findApplication = function (id) { return state.applications.find(function (a) { return a.id === id; }); };
+  S.findRequest = function (id) { return state.requests.find(function (r) { return r.id === id; }); };
+
+  /* ---------- Requests ---------- */
+  function applyStatusDates(req, status, on) {
+    req.status = status;
+    if (status === 'not_asked') { req.askedOn = ''; }
+    if (status === 'asked' && !req.askedOn) req.askedOn = on;
+    if (status === 'agreed') { req.agreedOn = on; req.repliedOn = req.repliedOn || on; if (!req.askedOn) req.askedOn = on; }
+    if (status === 'declined') { req.repliedOn = req.repliedOn || on; if (!req.askedOn) req.askedOn = on; }
+    if (status === 'submitted') { req.submittedOn = on; if (!req.askedOn) req.askedOn = on; }
+    if (status === 'reminded' && !req.askedOn) req.askedOn = on;
+    // A new status makes any earlier snooze or dismissal out of date.
+    req.snoozedUntil = ''; req.dismissedStatus = '';
+  }
+
+  S.addRequest = function (v) {
+    const today = S.today();
+    const req = {
+      id: U.uid('req'), recommenderId: v.recommenderId, applicationId: v.applicationId, status: v.status,
+      askedOn: v.status === 'not_asked' ? '' : String(v.askedOn || '').trim(),
+      repliedOn: '', agreedOn: '', submittedOn: '', followUps: [], snoozedUntil: '', dismissedStatus: '',
+      notes: String(v.notes || '').trim(), createdOn: today, history: []
+    };
+    if (v.status === 'agreed') { req.agreedOn = today; req.repliedOn = today; }
+    if (v.status === 'declined') { req.repliedOn = today; }
+    if (v.status === 'submitted') { req.submittedOn = today; }
+    if (v.status === 'reminded') { req.followUps.push({ on: today, note: 'Reminder sent' }); }
+    req.history.push({ on: today, status: v.status, note: 'Added to Letterly' });
+    state.requests.push(req);
+    save();
+    return req;
+  };
+
+  S.updateRequest = function (id, v) {
+    const req = S.findRequest(id);
+    const changed = req.status !== v.status;
+    req.recommenderId = v.recommenderId;
+    req.applicationId = v.applicationId;
+    req.notes = String(v.notes || '').trim();
+    if (changed) {
+      applyStatusDates(req, v.status, S.today());
+      req.history.push({ on: S.today(), status: v.status, note: 'Edited' });
+    }
+    if (v.status !== 'not_asked') req.askedOn = String(v.askedOn || '').trim();
+    save();
+  };
+
+  S.deleteRequest = function (id) {
+    return S.undoable(function () {
+      state.requests = state.requests.filter(function (r) { return r.id !== id; });
+      save();
+    });
+  };
+
+  /** Change status as of today (or the given date). Returns an undo function. */
+  S.setStatus = function (id, status, note) {
+    return S.undoable(function () {
+      const req = S.findRequest(id);
+      const on = S.today();
+      applyStatusDates(req, status, on);
+      if (status === 'reminded') req.followUps.push({ on: on, note: note || 'Reminder sent' });
+      req.history.push({ on: on, status: status, note: note || 'Status changed' });
+      save();
+    });
+  };
+
+  /** Record that the student sent a message. kind: 'ask' | other. */
+  S.logSent = function (id, kind) {
+    return S.undoable(function () {
+      const req = S.findRequest(id);
+      const on = S.today();
+      if (kind === 'ask') {
+        applyStatusDates(req, 'asked', on);
+        req.askedOn = on;
+        req.history.push({ on: on, status: 'asked', note: 'Request email sent' });
+      } else if (kind === 'thanks') {
+        req.history.push({ on: on, status: req.status, note: 'Thank-you note sent' });
+      } else {
+        req.followUps.push({ on: on, note: kind === 'agreed_reminder' ? 'Reminder about materials and deadline' : 'Follow-up sent' });
+        if (req.status === 'asked') req.status = 'reminded';
+        req.snoozedUntil = ''; req.dismissedStatus = '';
+        req.history.push({ on: on, status: req.status, note: 'Follow-up sent' });
+      }
+      save();
+    });
+  };
+
+  S.snooze = function (id, days) {
+    return S.undoable(function () {
+      S.findRequest(id).snoozedUntil = U.addDays(S.today(), days);
+      save();
+    });
+  };
+  S.unsnooze = function (id) {
+    return S.undoable(function () {
+      const r = S.findRequest(id);
+      r.snoozedUntil = ''; r.dismissedStatus = '';
+      save();
+    });
+  };
+  S.dismiss = function (id) {
+    return S.undoable(function () {
+      const r = S.findRequest(id);
+      r.dismissedStatus = r.status;
+      save();
+    });
+  };
+
+  /* ---------- Settings / profile ---------- */
+  S.updateSettings = function (patch) { Object.assign(state.settings, patch); save(); };
+  S.updateProfile = function (patch) { Object.assign(state.profile, patch); state.meta.sample = state.meta.sample; save(); };
