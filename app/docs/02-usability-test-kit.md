@@ -58,3 +58,14 @@ Methods from the course: think-aloud and critical incidents, quantitative metric
 **Study-specific (1–5):**
 11. Following up with a professor makes me anxious. *(Ask before the tasks, about their current method, and again now about using Letterly.)* → R3.
 12. I understood why Letterly suggested what it did.
+13. I would trust the "follow up today" advice.
+14. The email draft sounded polite and like something I would send.
+
+**Open questions:** What was most confusing? What would you change first? How do you keep track of letters today, and would you switch?
+
+## Analysis (keep it short)
+1. Fill one table: task × participant → completed, time, errors.
+2. List every critical incident, group like incidents, rate each 0–4 with Frequency × Impact × Persistence (Guide §Phase 5.3).
+3. For each failed target, write the **evidence** (participant id, task, time, quote) and a **need-phrased fix**, as in D5 B5.
+4. Report SUS **and** task data. SUS alone does not prove success (Guide §5, pitfall 9).
+5. State limits: tiny sample, stand-ins, lab not real deadlines.
