@@ -108,3 +108,73 @@ test('responsiveness: quick, average and slow repliers', function () {
   const mk = function (days) { return { recommenderId: 'r1', askedOn: d(-30), repliedOn: d(-30 + days), status: 'agreed' }; };
   assert.strictEqual(E.responsiveness({ requests: [mk(1), mk(2)] }, 'r1', T).level, 'fast');
   assert.strictEqual(E.responsiveness({ requests: [mk(5)] }, 'r1', T).level, 'average');
+  assert.strictEqual(E.responsiveness({ requests: [mk(12)] }, 'r1', T).level, 'slow');
+  assert.strictEqual(E.responsiveness({ requests: [] }, 'r1', T).level, 'unknown');
+});
+test('a long silent wait counts as a slow sample', function () {
+  const r = E.responsiveness({ requests: [{ recommenderId: 'r1', askedOn: d(-12), status: 'asked' }] }, 'r1', T);
+  assert.strictEqual(r.level, 'slow');
+});
+test('nudges() lists only due, un-snoozed, un-dismissed items', function () {
+  const st = { recommenders: [rec], applications: [app(12)], requests: [req({ id: 'A' }), req({ id: 'B', dismissedStatus: 'asked' })] };
+  assert.deepStrictEqual(E.nudges(E.rankAll(st, T)).map(function (i) { return i.req.id; }), ['A']);
+});
+
+console.log('Store, validation, import/export');
+test('dismissal and snooze are cleared when status changes', function () {
+  S.init();
+  const s = S.get();
+  const r = s.requests.find(function (x) { return x.status === 'asked'; });
+  S.dismiss(r.id); S.snooze(r.id, 3);
+  assert.ok(r.dismissedStatus && r.snoozedUntil);
+  S.setStatus(r.id, 'reminded');
+  assert.strictEqual(r.dismissedStatus, ''); assert.strictEqual(r.snoozedUntil, '');
+});
+test('logging a follow-up moves asked to reminded and records the date', function () {
+  S.init();
+  const r = S.get().requests.find(function (x) { return x.status === 'asked'; });
+  S.logSent(r.id, 'check_in');
+  assert.strictEqual(r.status, 'reminded');
+  assert.strictEqual(r.followUps[r.followUps.length - 1].on, S.today());
+});
+test('undo restores the previous state', function () {
+  S.init();
+  const n = S.get().requests.length;
+  const undo = S.deleteRequest(S.get().requests[0].id);
+  assert.strictEqual(S.get().requests.length, n - 1);
+  undo();
+  assert.strictEqual(S.get().requests.length, n);
+});
+test('request validation: impossible, future and missing dates', function () {
+  S.init();
+  const base = { recommenderId: 'rec_hassan', applicationId: 'app_east', status: 'asked', askedOn: '' };
+  assert.ok(S.validateRequest(base).askedOn);
+  assert.ok(S.validateRequest(Object.assign({}, base, { askedOn: '2026-02-31' })).askedOn);
+  assert.ok(S.validateRequest(Object.assign({}, base, { askedOn: '2999-01-01' })).askedOn);
+  assert.ok(S.validateRequest(Object.assign({}, base, { status: 'not_asked' })).askedOn === undefined);
+});
+test('duplicate recommender + program is rejected', function () {
+  S.init();
+  const q = S.get().requests[0];
+  const e = S.validateRequest({ recommenderId: q.recommenderId, applicationId: q.applicationId, status: 'not_asked' }, null);
+  assert.ok(e.recommenderId);
+  assert.ok(!S.validateRequest({ recommenderId: q.recommenderId, applicationId: q.applicationId, status: 'not_asked' }, q.id).recommenderId);
+});
+test('recommender and application validation messages', function () {
+  assert.ok(S.validateRecommender({ name: '', email: '' }).name);
+  assert.ok(S.validateRecommender({ name: 'A', email: 'nope' }).email);
+  assert.ok(S.validateApplication({ university: 'U', program: 'P', deadline: '15/12/2026' }).deadline);
+  assert.deepStrictEqual(S.validateApplication({ university: 'U', program: 'P', deadline: '2026-12-15', lettersNeeded: '3' }), {});
+});
+test('export then import gives the same data', function () {
+  S.init();
+  const before = JSON.stringify(S.get().requests);
+  const res = S.validateImport(JSON.parse(S.exportJSON()));
+  assert.ok(res.ok, res.error);
+  assert.strictEqual(JSON.stringify(res.state.requests), before);
+});
+test('import rejects broken or hostile files', function () {
+  assert.ok(!S.validateImport(null).ok);
+  assert.ok(!S.validateImport({ version: 2 }).ok);
+  assert.ok(!S.validateImport({ version: 1, recommenders: [], applications: [], requests: [{ id: 'x', recommenderId: 'nope', applicationId: 'nope', status: 'asked' }] }).ok);
+  assert.ok(!S.importJSON('not json').ok);
