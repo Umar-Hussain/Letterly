@@ -178,3 +178,31 @@ test('import rejects broken or hostile files', function () {
   assert.ok(!S.validateImport({ version: 2 }).ok);
   assert.ok(!S.validateImport({ version: 1, recommenders: [], applications: [], requests: [{ id: 'x', recommenderId: 'nope', applicationId: 'nope', status: 'asked' }] }).ok);
   assert.ok(!S.importJSON('not json').ok);
+  const bad = JSON.parse(S.exportJSON()); bad.requests[0].status = 'hacked';
+  assert.ok(!S.validateImport(bad).ok);
+});
+
+console.log('Email drafts');
+test('drafts are polite, signed and mention the deadline', function () {
+  const a = app(12);
+  ['ask', 'check_in', 'second', 'materials', 'thanks'].forEach(function (k) {
+    ['warm', 'formal'].forEach(function (tone) {
+      const m = LL.emails.build({ kind: k, tone: tone, student: { name: 'Alex' }, rec: rec, app: a, req: req(), mentionDeadline: true, offerMaterials: true, easyOut: true });
+      assert.ok(/^Dear Dr\. Hassan,/.test(m.body), k + ' greeting');
+      assert.ok(/Alex$/.test(m.body), k + ' signature');
+      assert.ok(m.subject.length > 5, k + ' subject');
+      assert.ok(!/urgent|immediately|asap|you must|need a reply/i.test(m.body), k + ' pressure words');
+    });
+  });
+  assert.ok(/22 Jun 2026/.test(LL.emails.build({ kind: 'check_in', tone: 'warm', student: { name: 'A' }, rec: rec, app: a, req: req(), mentionDeadline: true }).body));
+});
+test('options can be switched off', function () {
+  const m = LL.emails.build({ kind: 'check_in', tone: 'warm', student: { name: 'A' }, rec: rec, app: app(12), req: req(), mentionDeadline: false, offerMaterials: false, easyOut: false });
+  assert.ok(!/deadline/i.test(m.body) && !/resend/.test(m.body) && !/understand/.test(m.body));
+});
+test('missing student name shows a visible placeholder', function () {
+  const m = LL.emails.build({ kind: 'ask', tone: 'warm', student: { name: '' }, rec: rec, app: app(12), req: req() });
+  assert.ok(/\[Your name\]$/.test(m.body));
+});
+
+console.log('\n' + passed + ' tests passed' + (process.exitCode ? ', some FAILED' : '.'));
