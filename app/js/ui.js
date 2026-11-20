@@ -138,3 +138,43 @@
     if (old) old.remove();
     form.querySelectorAll('.error').forEach(function (e) { e.hidden = true; e.textContent = ''; });
     form.querySelectorAll('[aria-invalid]').forEach(function (i) {
+      i.removeAttribute('aria-invalid');
+      const d = (i.getAttribute('aria-describedby') || '').split(' ').filter(function (x) { return x && !/-error$/.test(x); });
+      if (d.length) i.setAttribute('aria-describedby', d.join(' ')); else i.removeAttribute('aria-describedby');
+    });
+  };
+
+  /** Read all named fields of a form into a plain object. */
+  UI.readForm = function (form) {
+    const out = {};
+    new FormData(form).forEach(function (v, k) { out[k] = typeof v === 'string' ? v : ''; });
+    return out;
+  };
+
+  /* ---------- Download / copy helpers ---------- */
+  UI.download = function (filename, text, mime) {
+    const blob = new Blob([text], { type: mime || 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  };
+
+  UI.copyText = function (text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  };
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+})(window);
