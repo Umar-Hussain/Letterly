@@ -178,3 +178,163 @@ describe('not asked yet', () => {
   });
 });
 
+describe('agreed: reminders before the deadline', () => {
+  test('far out: wait until T-7', () => {
+    const i = ev(agreed(), app(20));
+    assert.equal(i.action.type, 'wait');
+    assert.equal(i.nextCheck, d(13));
+    assert.equal(i.reason, 'Dr. Khan said yes. One friendly reminder around Tue 23 Jun is plenty.');
+  });
+  test('T-8 waits, T-7 sends the main reminder', () => {
+    assert.equal(ev(agreed(), app(8)).action.due, false);
+    const i = ev(agreed(), app(7));
+    assert.equal(i.action.type, 'remind_materials');
+    assert.equal(i.action.kind, 'materials');
+    assert.equal(i.needsYou, true);
+  });
+  test('after the main reminder, the next check is T-2', () => {
+    const i = ev(agreed({ followUps: [{ on: d(-1) }] }), app(5));
+    assert.equal(i.action.type, 'wait');
+    assert.equal(i.nextCheck, d(3));
+  });
+  test('T-2: a short last reminder if not submitted', () => {
+    const i = ev(agreed({ followUps: [{ on: d(-4) }] }), app(2));
+    assert.equal(i.action.type, 'remind_materials');
+    assert.equal(i.action.kind, 'final');
+    assert.equal(i.action.label, 'Send a short last reminder');
+  });
+  test('never more than 2 reminders', () => {
+    const i = ev(agreed({ followUps: [{ on: d(-6) }, { on: d(-1) }] }), app(1));
+    assert.equal(i.action.due, false);
+    assert.equal(i.remindersLeft, 0);
+    assert.match(i.reason, /plenty/);
+    assert.equal(i.nextCheck, d(2)); // the day after the deadline
+  });
+  test('strict mode: 1 reminder only', () => {
+    const i = ev(agreed({ followUps: [{ on: d(-5) }] }), app(2), 'unknown', T, { strict: true });
+    assert.equal(i.action.due, false);
+  });
+  test('48 h cooldown between messages, 1 day inside the last day', () => {
+    const i = ev(agreed({ followUps: [{ on: d(-1) }] }), app(2)); // yesterday was before the final window
+    assert.equal(i.action.type, 'wait');
+    assert.equal(i.nextCheck, d(1));
+    const lastDay = ev(agreed({ askedOn: d(-1), agreedOn: d(-1) }), app(1));
+    assert.equal(lastDay.action.type, 'remind_materials');
+  });
+  test('portal reminders (Interfolio T-7 / T-1): ours avoid those days', () => {
+    const portal = { portalUrl: 'https://dossier.interfolio.com/apply' };
+    assert.equal(ev(agreed(), app(7, portal)).action.due, false);
+    assert.equal(ev(agreed(), app(6, portal)).action.due, true);
+    const lastDay = ev(agreed({ askedOn: d(-1), agreedOn: d(-1) }), app(1, portal));
+    assert.equal(lastDay.action.due, false); // no 1-day shortcut on the portal's own T-1 day
+  });
+  test('optional early check-in at T-14 when the lead time was 5+ weeks', () => {
+    const r = agreed({ askedOn: d(-30) }); // lead 44 days
+    assert.equal(ev(r, app(14)).action.due, false);
+    const i = ev(r, app(14), 'unknown', T, { earlyCheckIn: true });
+    assert.equal(i.action.label, 'Check in');
+    assert.equal(ev(agreed({ askedOn: d(-10), agreedOn: d(-9) }), app(14), 'unknown', T, { earlyCheckIn: true }).action.due, false); // lead 24
+  });
+  test('follow-ups sent before they said yes do not use up reminders', () => {
+    const i = ev(agreed({ agreedOn: d(-5), followUps: [{ on: d(-10) }] }), app(7));
+    assert.equal(i.remindersSent, 0);
+    assert.equal(i.action.type, 'remind_materials');
+  });
+  test('deadline today with no reminder: last reminder', () => {
+    const i = ev(agreed(), app(0));
+    assert.equal(i.action.kind, 'final');
+    assert.match(i.reason, /^Your deadline is today and Dr\. Khan's letter isn't marked submitted\./);
+  });
+});
+
+describe('after the deadline', () => {
+  test('agreed: one follow-up the day after', () => {
+    const i = ev(agreed(), app(-1));
+    assert.equal(i.action.type, 'remind_materials');
+    assert.equal(i.action.kind, 'late');
+    assert.equal(i.level.key, 'urgent');
+  });
+  test('agreed: wrote on deadline day → wait 48 h', () => {
+    const i = ev(agreed({ followUps: [{ on: d(-1) }] }), app(-1));
+    assert.equal(i.action.type, 'wait');
+    assert.equal(i.nextCheck, d(1));
+  });
+  test('agreed: after that follow-up, check with the program', () => {
+    assert.equal(ev(agreed({ followUps: [{ on: d(-1) }] }), app(-3)).action.type, 'contact_program');
+  });
+  test('asked or not asked: check with the program', () => {
+    const late = ev(req(), app(-3));
+    assert.equal(late.action.type, 'contact_program');
+    assert.equal(late.level.key, 'urgent');
+    assert.equal(ev(req({ status: 'not_asked', askedOn: '' }), app(-2)).action.type, 'contact_program');
+  });
+});
+
+describe('done, declined, missing deadline', () => {
+  test('submitted: done, thank-you, then outcome', () => {
+    const i = ev(req({ status: 'submitted', submittedOn: d(-1) }), app(5));
+    assert.equal(i.level.key, 'done');
+    assert.equal(i.action.type, 'thanks');
+    assert.equal(i.action.kind, 'thanks');
+    assert.equal(i.needsYou, false);
+    const t = ev(req({ status: 'submitted', submittedOn: d(-3), history: [{ on: d(-1), note: 'Thank-you sent' }] }), app(-2));
+    assert.equal(t.action.kind, 'outcome');
+    assert.equal(t.level.key, 'done');
+  });
+  test('declined: thank them, ask someone else', () => {
+    const i = ev(req({ status: 'declined' }), app(15));
+    assert.equal(i.action.type, 'replace');
+    assert.equal(i.action.kind, 'thanks');
+    assert.equal(i.reason, "Dr. Khan can't write this one, and your deadline is in 15. Thank them, then ask someone else.");
+    assert.equal(ev(req({ status: 'declined' }), app(-2)).action.type, 'replace');
+    assert.ok(ev(req({ status: 'declined' }), app(10)).score > ev(req({ status: 'declined' }), app(60)).score);
+  });
+  test('missing or invalid deadline: no crash, sensible advice', () => {
+    for (const a of [{ ...app(0), deadline: '' }, { ...app(0), deadline: '2026-13-40' }, undefined]) {
+      const na = ev(req({ status: 'not_asked', askedOn: '' }), a);
+      assert.equal(na.noDeadline, true);
+      assert.equal(na.daysLeft, 999);
+      assert.equal(na.action.due, false);
+      const asked = ev(req({ askedOn: d(-8) }), a);
+      assert.equal(asked.action.type, 'follow_up');
+      assert.equal(asked.reason, "Dr. Khan hasn't replied in 8 days. A short, polite follow-up is fine now.");
+      assert.equal(ev(agreed(), a).action.due, false);
+      assert.equal(ev(req({ status: 'declined' }), a).action.type, 'replace');
+    }
+  });
+});
+
+describe('snooze and dismiss', () => {
+  test('snoozed: hidden until the snooze ends, next check moves to that day', () => {
+    const i = ev(req({ snoozedUntil: d(3) }), app(12));
+    assert.equal(i.snoozed, true);
+    assert.equal(i.needsYou, false);
+    assert.equal(i.nextCheck, d(3));
+    assert.equal(ev(req({ snoozedUntil: d(0) }), app(12)).snoozed, false); // ends today
+    assert.equal(ev(req({ snoozedUntil: 'garbage' }), app(12)).snoozed, false);
+  });
+  test('dismissed only for the same status', () => {
+    assert.equal(ev(req({ dismissedStatus: 'asked' }), app(12)).dismissed, true);
+    assert.equal(ev(req({ dismissedStatus: 'not_asked' }), app(12)).dismissed, false);
+    assert.equal(ev(req({ status: 'submitted', dismissedStatus: 'submitted' }), app(12)).dismissed, false);
+  });
+});
+
+describe('score', () => {
+  test('stays within 0–100 and every point is a labelled factor', () => {
+    for (const n of [-30, -1, 0, 1, 2, 5, 7, 12, 13, 14, 27, 28, 30, 42, 43, 90]) {
+      for (const s of STATUS_ORDER) {
+        for (const resp of ['slow', 'fast', 'unknown', 'average']) {
+          const i = ev(req({ status: s, askedOn: s === 'not_asked' ? '' : d(-20), followUps: [{ on: d(-12) }] }), app(n), resp);
+          assert.ok(i.score >= 0 && i.score <= 100);
+          assert.ok(typeof i.reason === 'string' && i.reason.length > 10, `${s} ${n}`);
+          assert.ok(['ask', 'follow_up', 'backup', 'remind_materials', 'wait', 'replace', 'contact_program', 'thanks'].includes(i.action.type), i.action.type);
+          for (const f of i.factors) {
+            assert.ok(f.label && typeof f.detail === 'string');
+            assert.ok(Number.isInteger(f.pts) && f.pts >= 0);
+          }
+          if (i.level.key !== 'done') assert.equal(Math.min(100, i.factors.reduce((a, f) => a + f.pts, 0)), i.score);
+          if (i.nextCheck) assert.ok(i.nextCheck >= T, `nextCheck in the past: ${s} ${n}`);
+        }
+      }
+    }
