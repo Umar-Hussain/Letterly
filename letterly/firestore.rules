@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// Each person can read and write only their own documents under users/{uid}.
+// Every write is checked against the exact shape src/services/data.js writes: allowed keys,
+// types and sizes. Everything else in the database is closed.
+// Tests: npm run test:rules (needs the emulators, see SETUP.md).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function d() { return request.resource.data; }
+
+    function str(v, max) { return v is string && v.size() <= max; }
+    function optStr(k, max) { return !d().keys().hasAny([k]) || str(d()[k], max); }
+    function okDate(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    function optDate(k) { return !d().keys().hasAny([k]) || okDate(d()[k]); }
+    function optTs(k) { return !d().keys().hasAny([k]) || d()[k] is timestamp; }
+    function statuses() { return ['not_asked', 'asked', 'reminded', 'agreed', 'submitted', 'declined']; }
+
+    // Firestore IDs are 20 characters; allow up to 128 for anything generated elsewhere.
+    function okId(v) { return v is string && v.size() > 0 && v.size() <= 128; }
+
+    function okSettings(s) {
+      return s is map && s.size() <= 20
+        && (!s.keys().hasAny(['reminderMode']) || s.reminderMode in ['daily', 'urgent', 'weekly', 'off'])
+        && (!s.keys().hasAny(['reminderHour']) || (s.reminderHour is int && s.reminderHour >= 0 && s.reminderHour <= 23))
+        && (!s.keys().hasAny(['theme']) || s.theme in ['system', 'light', 'dark'])
+        && (!s.keys().hasAny(['earlyCheckIn']) || s.earlyCheckIn is bool)
+        && (!s.keys().hasAny(['strict']) || s.strict is bool);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && d().keys().hasOnly(['name', 'email', 'settings', 'createdAt', 'updatedAt'])
+        && optStr('name', 120)
+        && optStr('email', 320)
+        && (!d().keys().hasAny(['settings']) || okSettings(d().settings))
+        && optTs('createdAt') && optTs('updatedAt');
+
+  }
+}
