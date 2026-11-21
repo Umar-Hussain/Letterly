@@ -108,3 +108,7 @@ export async function reauthenticate(user, password) {
 
 /** Deletes the Firebase user. Needs a recent sign-in: call reauthenticate() first. If it still fails
     with auth/requires-recent-login, nothing was deleted on the auth side. */
+export async function deleteAccount(user) {
+  await deleteUser(user);
+  if (isNative) { try { await FirebaseAuthentication.signOut(); } catch { /* ignore */ } }
+}
