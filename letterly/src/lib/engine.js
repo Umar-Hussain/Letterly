@@ -258,3 +258,193 @@ function declinedOn(req) {
  * Another non-declined request for the same program counts as the replacement when it was added
  * on or after the decline, or when the program now has as many active requests as letters it needs
  * (so a co-writer who was already on the list is not mistaken for a replacement).
+ * Returns { req, rec } (rec may be undefined when recommenders aren't given).
+ */
+export function replacementFor(req, requests = [], recommenders = [], app = null) {
+  if (!req || req.status !== 'declined') return null;
+  const others = (requests || []).filter((q) => q && q.id !== req.id && q.applicationId === req.applicationId && q.status !== 'declined'
+    && (!recommenders.length || recommenders.some((r) => r.id === q.recommenderId)));
+  if (!others.length) return null;
+  const since = declinedOn(req);
+  const newer = since ? others.filter((q) => isValidDate(q.createdOn) && dayNum(q.createdOn) >= dayNum(since)) : [];
+  const needed = Number(app?.lettersNeeded) > 0 ? Number(app.lettersNeeded) : null;
+  const pick = newer.length ? newer[newer.length - 1] : needed !== null && others.length >= needed ? others[others.length - 1] : null;
+  if (!pick) return null;
+  return { req: pick, rec: recommenders.find((r) => r.id === pick.recommenderId) };
+}
+
+/** opts.replacedBy (optional): { req, rec } from replacementFor, for a declined request. */
+export function evaluate(req, { today, rec, app, resp, prefs, replacedBy } = {}) {
+  resp = resp || UNKNOWN_RESP;
+  prefs = prefs || {};
+  const who = shortName(rec);
+  const hasDeadline = !!(app && isValidDate(app.deadline));
+  const deadline = hasDeadline ? app.deadline : null;
+  const daysLeft = hasDeadline ? diffDays(deadline, today) : NO_DEADLINE_DAYS;
+  const win = deadlineWindow(daysLeft, hasDeadline);
+  const lc = lastContact(req);
+  const since = lc ? Math.max(0, diffDays(today, lc)) : 0;
+  const follows = (req.followUps || []).filter((f) => f && isValidDate(f.on));
+  const followCount = (req.followUps || []).length;
+  const leadTime = hasDeadline && isValidDate(req.askedOn) ? diffDays(deadline, req.askedOn) : null;
+  const out = {
+    req, rec, app, status: req.status, daysLeft, since, lastContact: lc, resp, followCount,
+    noDeadline: !hasDeadline, window: win, leadTime, portalReminders: portalReminds(app),
+    factors: [], nextCheck: null, action: { type: 'none', label: '', due: false }, reason: '', score: 0,
+  };
+  let score = 0;
+  const add = (label, pts, detail, ref = '') => { out.factors.push({ label, pts, detail, ref }); score += pts; };
+  const addF = (f) => add(...f);
+  const respFactor = () => add('How they usually reply', RESP_PTS[resp.level] ?? 0, resp.label || UNKNOWN_RESP.label, 'assumption');
+  const done = (o) => finish(o, req, today, score);
+  const dw = deadlineWords(daysLeft);
+
+  /* Submitted: thank them, later share the outcome [2.17]. */
+  if (req.status === 'submitted') {
+    const thanked = (req.history || []).some((h) => /thank/i.test(h?.note || ''));
+    out.thanked = thanked;
+    out.level = DONE;
+    out.action = thanked
+      ? { type: 'thanks', label: 'All done', due: false, kind: 'outcome' }
+      : { type: 'thanks', label: 'Say thank you', due: false, kind: 'thanks' };
+    const when = isValidDate(req.submittedOn) ? ` on ${fmtDay(req.submittedOn)}` : '';
+    out.reason = thanked
+      ? `Submitted${when}, and you've said thanks. When you hear back, let ${who} know how it went.`
+      : `Submitted${when}. A short thank-you goes a long way.`;
+    return finish(out, req, today);
+  }
+
+  /* Declined: thank them [2.10] and find someone else. */
+  if (req.status === 'declined' && replacedBy) {
+    // Someone else now covers this letter, so nothing more is needed here.
+    const other = replacedBy.rec ? shortName(replacedBy.rec) : 'someone else';
+    const asked = replacedBy.req && replacedBy.req.status !== 'not_asked';
+    const thanked = (req.history || []).some((h) => /thank/i.test(h?.note || ''));
+    add('Replacement in place', 0, `${asked ? "You've asked" : "You've added"} ${other} for this program instead.`, '');
+    out.replaced = true;
+    out.action = { type: 'replaced', label: 'Nothing to do', due: false, kind: 'thanks' };
+    out.reason = `${who} can't write this one. ${asked ? "You've asked" : "You've added"} ${other} instead, so this letter is covered.${thanked ? '' : ` A short thank-you to ${who} is still a kind touch.`}`;
+    return done(out);
+  }
+
+  if (req.status === 'declined') {
+    add("They can't write it", DECLINED_PTS, `${who} said no to this letter.`, '[1.1]');
+    addF(deadlineFactor(daysLeft, hasDeadline, 'not_asked'));
+    addF(askFactor(win, hasDeadline ? addDays(deadline, -LEAD.ideal) : null, 'Time to find someone new'));
+    out.action = { type: 'replace', label: 'Ask someone else', due: true, kind: 'thanks' };
+    out.reason = !hasDeadline
+      ? `${who} can't write this one. Thank them, then ask someone else.`
+      : daysLeft < 0
+        ? `${who} can't write this one and the deadline ${dw}. Ask the program if a late letter from someone else is possible.`
+        : `${who} can't write this one, and your deadline ${dw}. Thank them, then ask someone else.`;
+    out.nextCheck = today;
+    return done(out);
+  }
+
+  /* Deadline passed, letter not in. */
+  if (hasDeadline && daysLeft < 0) {
+    addF(deadlineFactor(daysLeft, true, req.status));
+    add('Not marked submitted', LATE_PTS, 'This letter is not marked as submitted.', '[3.8]');
+    respFactor();
+    if (req.status === 'agreed') {
+      // One follow-up the day after [3.8], at least 48 h after the last message [2.1].
+      const postSent = follows.some((f) => dayNum(f.on) > dayNum(deadline));
+      out.remindersSent = follows.filter((f) => dayNum(f.on) > dayNum(deadline)).length;
+      if (!postSent) {
+        const dueOn = lc ? later(addDays(deadline, AFTER_DEADLINE), addDays(lc, COOLDOWN)) : addDays(deadline, AFTER_DEADLINE);
+        if (dayNum(today) >= dayNum(dueOn)) {
+          out.action = { type: 'remind_materials', label: 'Send one follow-up', due: true, kind: 'late' };
+          out.reason = `The deadline ${dw} and ${who}'s letter isn't marked submitted. Check the portal, then send one polite follow-up.`;
+          out.nextCheck = today;
+        } else {
+          out.action = { type: 'wait', label: `Wait until ${fmtDay(dueOn)}`, due: false };
+          out.reason = `You wrote ${ago(since)}. If the portal still shows no letter on ${fmtDay(dueOn)}, send one polite follow-up.`;
+          out.nextCheck = dueOn;
+        }
+      } else {
+        out.action = { type: 'contact_program', label: 'Check with the program', due: true };
+        out.reason = `You've followed up since the deadline. If the portal still shows no letter, ask the program whether they can accept it late.`;
+        out.nextCheck = today;
+      }
+      return done(out);
+    }
+    out.action = { type: 'contact_program', label: 'Check with the program', due: true };
+    out.reason = req.status === 'not_asked'
+      ? `The deadline ${dw}. Ask the program if they still accept letters before you ask ${who}.`
+      : `The deadline ${dw} and ${who} hasn't said yes. Ask the program if they still accept letters, or if someone else could write one.`;
+    out.nextCheck = today;
+    return done(out);
+  }
+
+  /* Not asked yet: ask 6 weeks out [3.5]; warn under 4 [3.2]; critical under 2 [3.2]. */
+  if (req.status === 'not_asked') {
+    const askBy = hasDeadline ? addDays(deadline, -LEAD.ideal) : null;
+    addF(deadlineFactor(daysLeft, hasDeadline, 'not_asked'));
+    addF(askFactor(win, askBy, 'Not asked yet'));
+    respFactor();
+    if (!hasDeadline) {
+      out.action = { type: 'ask', label: 'Add the deadline first', due: false, kind: 'ask' };
+      out.reason = `Add the letter deadline and we'll tell you when to ask ${who}. Six weeks before it is ideal.`;
+    } else if (win === 'early') {
+      out.action = { type: 'ask', label: `Ask by ${fmtDay(askBy)}`, due: false, kind: 'ask' };
+      out.reason = `No rush. Ask ${who} by ${fmtDay(askBy)} and they'll have a comfortable six weeks.`;
+      out.nextCheck = askBy;
+    } else if (win === 'ideal') {
+      out.action = { type: 'ask', label: 'Ask this week', due: true, kind: 'ask' };
+      out.reason = `Your deadline ${dw}. Ask ${who} now: four to six weeks' notice is usual.`;
+      out.nextCheck = today;
+    } else if (win === 'tight') {
+      out.action = { type: 'ask', label: 'Ask today', due: true, kind: 'ask' };
+      out.reason = `Your deadline ${dw}, which is short notice. Ask ${who} today and mention the date.`;
+      out.nextCheck = today;
+    } else {
+      out.action = { type: 'ask', label: 'Ask today', due: true, kind: 'ask' };
+      out.reason = `Your deadline ${dw}, under the usual two weeks. Ask ${who} today, and line up a second person in case.`;
+      out.nextCheck = today;
+    }
+    return done(out);
+  }
+
+  /* Asked, no yes yet: one nudge after ~7 quiet days [2.2], never < 2 business days [2.1],
+     then office hours or a backup [2.3]. */
+  if (req.status === 'asked' || req.status === 'reminded') {
+    addF(deadlineFactor(daysLeft, hasDeadline, req.status));
+    const quiet = QUIET_PTS.find((b) => since >= b.min).pts;
+    add('Quiet since your last message', quiet, since === 0 ? 'You wrote today.' : `${plural(since, 'day')} without a reply.`, '[2.1], [2.2]');
+    const lastWeek = hasDeadline && daysLeft <= REMIND.main;
+    add('No yes yet', lastWeek ? NO_YES_PTS.main : NO_YES_PTS[win] ?? NO_YES_PTS.none,
+      lastWeek ? 'A week or less left and they haven’t agreed.' : win === 'critical' ? 'Under two weeks left and they haven’t agreed.' : 'They haven’t agreed to write it yet.',
+      lastWeek ? '[3.2], [3.8]' : '[3.2]');
+    const capped = followCount >= NUDGE.max;
+    if (capped) add('Already followed up', NUDGED_PTS, `You've followed up ${plural(followCount, 'time')} with no reply.`, '[2.5], [2.6]');
+    respFactor();
+    out.remindersSent = followCount;
+    if (!lc) {
+      out.action = { type: 'wait', label: 'Add the date you asked', due: false };
+      out.reason = `Add the date you asked ${who}, so we can tell you when a follow-up is fine.`;
+      return done(out);
+    }
+    const dueOn = nudgeDate(lc, deadline);
+    const isDue = dayNum(today) >= dayNum(dueOn);
+    out.nextCheck = isDue ? today : dueOn;
+    const weekendNote = !isDue && isWeekendish(lc) && dueOn === businessFloor(lc);
+    if (!capped) {
+      if (isDue) {
+        out.action = { type: 'follow_up', label: 'Follow up today', due: true, kind: 'check_in' };
+        out.reason = hasDeadline
+          ? `${who} hasn't replied in ${plural(since, 'day')} and your deadline ${dw}.`
+          : `${who} hasn't replied in ${plural(since, 'day')}. A short, polite follow-up is fine now.`;
+      } else {
+        out.action = { type: 'wait', label: `Wait until ${fmtDay(dueOn)}`, due: false };
+        out.reason = weekendNote
+          ? `You wrote over the weekend, when replies are slower. Give ${who} until ${fmtDay(dueOn)} before a follow-up.`
+          : since === 0
+            ? `You wrote today. If there's no reply, follow up on ${fmtDay(dueOn)}.`
+            : `${who} has had ${plural(since, 'day')}. If there's no reply, follow up on ${fmtDay(dueOn)}.`;
+      }
+    } else if (isDue) {
+      out.action = { type: 'backup', label: 'Try office hours or a backup', due: true, kind: 'second' };
+      const lastFu = follows.length ? follows.reduce((a, f) => (dayNum(f.on) > dayNum(a) ? f.on : a), follows[0].on) : null;
+      const sinceAsk = isValidDate(req.askedOn) ? Math.max(0, diffDays(today, req.askedOn)) : since;
+      out.reason = `${who} hasn't replied in ${plural(sinceAsk, 'day')}, even after your follow-up${lastFu ? ` on ${fmtDay(lastFu)}` : ''}. Try their office hours, or ask someone else as a backup.`;
+    } else {
