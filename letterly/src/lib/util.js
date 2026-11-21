@@ -48,3 +48,58 @@ export function addDays(iso, n) {
 /** "Thu 27 Nov" */
 export function fmtDay(iso) {
   const d = parseISO(iso);
+  return d ? `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : '';
+}
+
+/** "27 Nov 2026" */
+export function fmtDate(iso) {
+  const d = parseISO(iso);
+  return d ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : '';
+}
+
+export function monthShort(iso) {
+  const d = parseISO(iso);
+  return d ? MONTHS[d.getUTCMonth()] : '';
+}
+
+export function dayOfMonth(iso) {
+  const d = parseISO(iso);
+  return d ? d.getUTCDate() : '';
+}
+
+export const plural = (n, one, many) => `${n} ${Math.abs(n) === 1 ? one : many || one + 's'}`;
+
+/** "today", "tomorrow", "in 5 days", "3 days ago" */
+export function relDays(n) {
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  return n > 1 ? `in ${n} days` : `${-n} days ago`;
+}
+
+export const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim());
+
+export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+/** "Dr. Sana Khan" */
+export function recName(rec) {
+  if (!rec) return 'Your recommender';
+  const t = (rec.title || '').trim();
+  return (t ? t + ' ' : '') + (rec.name || '').trim();
+}
+
+/** "Dr. Khan" – used in short sentences and email greetings. */
+export function shortName(rec) {
+  if (!rec) return 'your recommender';
+  if (rec.salutation && rec.salutation.trim()) return rec.salutation.trim();
+  const parts = String(rec.name || '').trim().split(/\s+/);
+  const last = parts[parts.length - 1] || '';
+  const t = (rec.title || '').trim();
+  return t ? `${t} ${last}` : rec.name;
+}
+
+export function firstName(full) {
+  return String(full || '').trim().split(/\s+/)[0] || '';
+}
+
+export const deepCopy = (o) => JSON.parse(JSON.stringify(o));
