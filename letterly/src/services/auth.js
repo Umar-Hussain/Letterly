@@ -48,3 +48,63 @@ export function authMessage(err) {
 export function isCancel(err) {
   const s = `${err?.code || ''} ${err?.message || ''}`;
   return /popup-closed-by-user|cancelled-popup-request|canceled|cancelled|12501/i.test(s);
+}
+
+export const watchAuth = (cb) => onAuthStateChanged(auth, cb);
+
+export async function signUp(name, email, password) {
+  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (name) await updateProfile(cred.user, { displayName: name.trim() });
+  return cred.user;
+}
+
+export async function signIn(email, password) {
+  return (await signInWithEmailAndPassword(auth, email.trim(), password)).user;
+}
+
+/** Native account picker (Android). With skipNativeAuth the plugin only returns Google's ID token;
+    the JS SDK does the actual Firebase sign-in, so onAuthStateChanged stays the single source of truth. */
+async function nativeGoogleCredential() {
+  const res = await FirebaseAuthentication.signInWithGoogle();
+  const idToken = res?.credential?.idToken;
+  if (!idToken) throw Object.assign(new Error('No Google ID token returned'), { code: 'auth/google-not-configured' });
+  return GoogleAuthProvider.credential(idToken);
+}
+
+/** Google sign-in: native account picker on Android, pop-up on the web. */
+export async function signInWithGoogle() {
+  if (isNative) {
+    return (await signInWithCredential(auth, await nativeGoogleCredential())).user;
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return (await signInWithPopup(auth, provider)).user;
+}
+
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
+
+/** Signs out of Firebase and clears the native Google session, so the next Google sign-in shows the
+    account picker again instead of silently reusing the last account. */
+export async function signOut() {
+  if (isNative) { try { await FirebaseAuthentication.signOut(); } catch { /* not signed in natively */ } }
+  await fbSignOut(auth);
+}
+
+export function providerOf(user) {
+  return user?.providerData?.some((p) => p.providerId === 'password') ? 'password' : 'google.com';
+}
+
+/** Confirm identity before sensitive actions (deleting the account). */
+export async function reauthenticate(user, password) {
+  if (providerOf(user) === 'password') {
+    return reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  }
+  // Re-auth fails with auth/user-mismatch if a different Google account is picked.
+  if (isNative) return reauthenticateWithCredential(user, await nativeGoogleCredential());
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account', ...(user.email ? { login_hint: user.email } : {}) });
+  return reauthenticateWithPopup(user, provider);
+}
+
+/** Deletes the Firebase user. Needs a recent sign-in: call reauthenticate() first. If it still fails
+    with auth/requires-recent-login, nothing was deleted on the auth side. */
