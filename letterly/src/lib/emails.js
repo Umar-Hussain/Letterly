@@ -88,3 +88,52 @@ export function buildEmail(opts) {
       offer();
       easyOut();
       para('Thank you for your time.');
+      break;
+    case 'materials':
+      subject = `Reminder: recommendation letter${dl ? ` due ${dl}` : ''}`;
+      para(`Thank you again for agreeing to write a letter for ${prog}. This is just a friendly reminder${dl ? ` that it is due ${dl}` : ''}.`);
+      portal();
+      offer();
+      para('Thank you so much for your help.');
+      break;
+    case 'final':
+      subject = `Quick reminder: letter for ${progShort}${dl ? `, due ${dl}` : ''}`;
+      para(`A quick reminder that the recommendation letter for ${prog} is due ${dl || 'soon'}. If you have already submitted it, thank you, and please ignore this note.`);
+      portal();
+      offer();
+      para('Thank you again for your help.');
+      break;
+    case 'late':
+      subject = `Recommendation letter for ${progShort}`;
+      para(warm ? 'I hope you are well.' : 'I hope this message finds you well.');
+      para(`I wanted to check in about the recommendation letter for ${prog}${dl ? `, which was due ${dl}` : ''}. I have not seen it come through yet, though the portal may simply not have updated.`);
+      portal('If it is still possible, you can upload it here');
+      offer();
+      para('Thank you again for your support.');
+      break;
+    case 'thanks':
+      if (req?.status === 'declined') {
+        subject = 'Thank you for letting me know';
+        para(`Thank you for letting me know about the letter for ${prog}. I appreciate you telling me, and I hope to stay in touch.`);
+      } else {
+        subject = 'Thank you for the recommendation letter';
+        para(`Thank you for submitting your letter for ${prog}. I really appreciate the time and care it took.`);
+        para('I will let you know how the application goes.');
+      }
+      break;
+    case 'outcome':
+      subject = `An update on my application${app ? ` to ${app.university}` : ''}`;
+      // A complete sentence the student can send as is, or edit to add the result. No brackets to forget.
+      para(`Thank you again for your letter for ${prog}. I have now heard back about my application, and I wanted you to be one of the first to know.`);
+      para('Whatever the result, your support made a real difference, and I am very grateful. I would be happy to tell you more about it and my next steps.');
+      break;
+    default:
+      subject = 'Recommendation letter';
+  }
+  L.push(warm ? 'With many thanks,' : 'Kind regards,');
+  if (me) L.push(me);
+  return { subject, body: L.join('\n') };
+}
+
+export const mailto = (to, subject, body) =>
+  `mailto:${encodeURIComponent(to || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
