@@ -78,3 +78,103 @@ export function select(o) {
 export function showErrors(form, errors) {
   clearErrors(form);
   const keys = Object.keys(errors);
+  if (!keys.length) return;
+  for (const k of keys) {
+    const input = form.querySelector(`#${k}`);
+    const slot = form.querySelector(`#${k}-error`);
+    if (slot) { slot.textContent = errors[k]; slot.hidden = false; }
+    if (input) {
+      input.setAttribute('aria-invalid', 'true');
+      const d = new Set((input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean));
+      d.add(`${k}-error`);
+      input.setAttribute('aria-describedby', [...d].join(' '));
+    }
+  }
+  const box = document.createElement('div');
+  box.className = 'form-alert';
+  box.setAttribute('role', 'alert');
+  box.tabIndex = -1;
+  box.innerHTML = keys.length === 1
+    ? `<p><strong>One thing to fix:</strong> <a href="#" data-focus="${keys[0]}">${esc(errors[keys[0]])}</a></p>`
+    : `<p><strong>A few things to fix:</strong></p><ul>${keys.map((k) => `<li><a href="#" data-focus="${k}">${esc(errors[k])}</a></li>`).join('')}</ul>`;
+  form.prepend(box);
+  box.focus();
+}
+
+/** A single message at the top of a form, e.g. "wrong password". */
+export function formMessage(form, text, kind = 'error') {
+  clearErrors(form);
+  const box = document.createElement('div');
+  box.className = kind === 'error' ? 'form-alert' : 'form-note';
+  box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  box.tabIndex = -1;
+  box.innerHTML = `<p>${text}</p>`;
+  form.prepend(box);
+  box.focus();
+}
+
+export function clearErrors(form) {
+  form.querySelectorAll('.form-alert, .form-note').forEach((n) => n.remove());
+  form.querySelectorAll('.err').forEach((e) => { e.hidden = true; e.textContent = ''; });
+  form.querySelectorAll('[aria-invalid]').forEach((i) => {
+    i.removeAttribute('aria-invalid');
+    const d = (i.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && !x.endsWith('-error'));
+    if (d.length) i.setAttribute('aria-describedby', d.join(' ')); else i.removeAttribute('aria-describedby');
+  });
+}
+
+export function readForm(form) {
+  const out = {};
+  new FormData(form).forEach((v, k) => { out[k] = typeof v === 'string' ? v : ''; });
+  return out;
+}
+
+/** Disable a submit button and show a spinner while something is in progress. */
+export function busy(button, on, label) {
+  if (!button) return;
+  if (on) {
+    button.dataset.label = button.innerHTML;
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.innerHTML = `<span class="spinner" aria-hidden="true"></span>${esc(label || 'One moment…')}`;
+  } else {
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    if (button.dataset.label) button.innerHTML = button.dataset.label;
+  }
+}
+
+/* ---------- Toasts (announced through the role="status" region) ---------- */
+let toastTimer;
+/** A toast button removes itself when pressed; put focus somewhere sensible instead of <body> (QA-06). */
+function rescueFocus() {
+  setTimeout(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected) document.getElementById('page-title')?.focus({ preventScroll: true });
+  }, 80);
+}
+export function toast(message, opts = {}) {
+  const box = document.getElementById('toasts');
+  box.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = `toast${opts.kind === 'error' ? ' toast-error' : ''}`;
+  const span = document.createElement('span');
+  span.textContent = message;
+  el.append(span);
+  if (opts.action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-btn';
+    b.textContent = opts.action.label;
+    b.addEventListener('click', () => { box.innerHTML = ''; opts.action.run(); rescueFocus(); });
+    el.append(b);
+  }
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'toast-btn toast-x';
+  x.setAttribute('aria-label', 'Dismiss');
+  x.textContent = '×';
+  x.addEventListener('click', () => { box.innerHTML = ''; rescueFocus(); });
+  el.append(x);
+  box.append(el);
+  clearTimeout(toastTimer);
