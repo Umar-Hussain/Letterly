@@ -158,3 +158,85 @@ t('recommenders: empty name, extra keys, oversize notes are refused', async () =
   await assertFails(setDoc(u(db, 'alice', 'recommenders', 'r'), { ...recommender(), notes: 'x'.repeat(4001) }));
   await assertFails(setDoc(u(db, 'alice', 'recommenders', 'r'), { ...recommender(), email: 42 }));
 });
+
+/* ---- Applications ---- */
+t('applications: app shape passes', async () => {
+  await assertSucceeds(setDoc(u(alice(), 'alice', 'applications', 'a'), application()));
+});
+
+t('applications: bad deadline, letters count or keys are refused', async () => {
+  const db = alice();
+  await assertFails(setDoc(u(db, 'alice', 'applications', 'a'), { ...application(), deadline: '' }));
+  await assertFails(setDoc(u(db, 'alice', 'applications', 'a'), { ...application(), deadline: '15/01/2027' }));
+  await assertFails(setDoc(u(db, 'alice', 'applications', 'a'), { ...application(), lettersNeeded: 0 }));
+  await assertFails(setDoc(u(db, 'alice', 'applications', 'a'), { ...application(), lettersNeeded: 11 }));
+  await assertFails(setDoc(u(db, 'alice', 'applications', 'a'), { ...application(), university: '' }));
+  await assertFails(setDoc(u(db, 'alice', 'applications', 'a'), { ...application(), hacked: 1 }));
+});
+
+/* ---- Requests ---- */
+t('requests: every status the app can write passes', async () => {
+  const db = alice();
+  for (const status of ['not_asked', 'asked', 'reminded', 'agreed', 'submitted', 'declined']) {
+    await assertSucceeds(setDoc(u(db, 'alice', 'requests', `r-${status}`), {
+      ...request(), status, askedOn: status === 'not_asked' ? '' : '2026-11-20', dismissedStatus: status,
+    }));
+  }
+});
+
+t('requests: bad status, dates, ids, lists and keys are refused', async () => {
+  const db = alice();
+  const r = (patch) => setDoc(u(db, 'alice', 'requests', 'r'), { ...request(), ...patch });
+  await assertFails(r({ status: 'thanked' }));
+  await assertFails(r({ askedOn: 'tomorrow' }));
+  await assertFails(r({ snoozedUntil: '2026-1-1' }));
+  await assertFails(r({ dismissedStatus: 'whatever' }));
+  await assertFails(r({ recommenderId: '' }));
+  await assertFails(r({ applicationId: 7 }));
+  await assertFails(r({ followUps: 'none' }));
+  await assertFails(r({ history: Array.from({ length: 501 }, () => ({ on: '2026-11-20' })) }));
+  await assertFails(r({ uid: 'bob' }));
+  await assertFails(r({ notes: 'x'.repeat(4001) }));
+});
+
+t('undo after delete: batch restoring docs with their original createdAt passes', async () => {
+  const db = alice();
+  await assertSucceeds(setDoc(u(db, 'alice', 'recommenders', 'rec1'), recommender()));
+  await assertSucceeds(setDoc(u(db, 'alice', 'requests', 'req1'), request()));
+  const b1 = writeBatch(db);
+  b1.delete(u(db, 'alice', 'recommenders', 'rec1'));
+  b1.delete(u(db, 'alice', 'requests', 'req1'));
+  await assertSucceeds(b1.commit());
+  const b2 = writeBatch(db);
+  b2.set(u(db, 'alice', 'recommenders', 'rec1'), { ...recommender(), createdAt: Timestamp.fromMillis(1764000000000) });
+  b2.set(u(db, 'alice', 'requests', 'req1'), request());
+  await assertSucceeds(b2.commit());
+  // A JSON-copied timestamp (plain map) is refused: data.js must keep real Timestamps.
+  await assertFails(setDoc(u(db, 'alice', 'recommenders', 'rec2'), { ...recommender(), createdAt: { seconds: 1, nanoseconds: 0 } }));
+});
+
+t('deleteAllUserData: owner can delete everything, leaving nothing behind', async () => {
+  const db = alice();
+  await setDoc(u(db, 'alice'), profile());
+  await setDoc(u(db, 'alice', 'recommenders', 'rec1'), recommender());
+  await setDoc(u(db, 'alice', 'applications', 'app1'), application());
+  await setDoc(u(db, 'alice', 'requests', 'req1'), request());
+  for (const c of ['recommenders', 'applications', 'requests']) {
+    const snap = await getDocs(collection(db, 'users', 'alice', c));
+    const b = writeBatch(db);
+    snap.docs.forEach((x) => b.delete(x.ref));
+    await assertSucceeds(b.commit());
+  }
+  await assertSucceeds(deleteDoc(u(db, 'alice')));
+  for (const c of ['recommenders', 'applications', 'requests']) {
+    const snap = await getDocs(collection(db, 'users', 'alice', c));
+    if (!snap.empty) throw new Error(`${c} not empty`);
+  }
+});
+
+t('partial update cannot sneak in an unknown key', async () => {
+  const db = alice();
+  await setDoc(u(db, 'alice', 'requests', 'req1'), request());
+  await assertFails(updateDoc(u(db, 'alice', 'requests', 'req1'), { shared: true }));
+  await assertSucceeds(updateDoc(u(db, 'alice', 'requests', 'req1'), { snoozedUntil: '2026-12-01' }));
+});
