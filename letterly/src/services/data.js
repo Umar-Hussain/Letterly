@@ -178,3 +178,93 @@ function stripId(o) {
   const { id, ...rest } = o;
   return JSON.parse(JSON.stringify(rest, (k, v) => (v && typeof v === 'object' && typeof v.seconds === 'number' && typeof v.nanoseconds === 'number'
     ? new Date(v.seconds * 1000 + v.nanoseconds / 1e6).toISOString() : v)));
+}
+function undoFrom(before) {
+  return () => {
+    if (!store.uid) return;
+    const b = writeBatch(db);
+    before.forEach(({ name, id, data }) => (data ? b.set(ref(name, id), forWrite(name, data)) : b.delete(ref(name, id))));
+    before.forEach(({ name, id, data }) => local(name, id, data));
+    write(b.commit());
+  };
+}
+
+/** Trimmed text, cut to the size firestore.rules allows (so a very long paste still saves). */
+const txt = (v, max) => String(v || '').trim().slice(0, max);
+
+/* ---------- Recommenders ---------- */
+const recFields = (v) => ({
+  name: txt(v.name, 120), title: txt(v.title, 60), salutation: txt(v.salutation, 120),
+  email: txt(v.email, 320), relationship: txt(v.relationship, 300),
+  courses: txt(v.courses, 1000), notes: txt(v.notes, 4000),
+});
+
+export function addRecommender(v) {
+  const r = doc(col('recommenders'));
+  local('recommenders', r.id, recFields(v));
+  write(setDoc(r, { ...recFields(v), createdAt: serverTimestamp() }));
+  return r.id;
+}
+export function updateRecommender(id, v) {
+  local('recommenders', id, { ...withoutId(findRecommender(id)), ...recFields(v) });
+  write(setDoc(ref('recommenders', id), recFields(v), { merge: true }));
+}
+export function deleteRecommender(id) {
+  const items = [{ name: 'recommenders', id }, ...store.requests.filter((q) => q.recommenderId === id).map((q) => ({ name: 'requests', id: q.id }))];
+  const before = snapshotDocs(items);
+  const b = writeBatch(db);
+  items.forEach(({ name, id: i }) => { b.delete(ref(name, i)); local(name, i, null); });
+  write(b.commit());
+  return undoFrom(before);
+}
+
+/* ---------- Programs (applications) ---------- */
+const appFields = (v) => ({
+  university: txt(v.university, 200), program: txt(v.program, 200),
+  degree: txt(v.degree, 100), deadline: String(v.deadline || '').trim(),
+  lettersNeeded: v.lettersNeeded === '' || v.lettersNeeded == null ? 3 : Number(v.lettersNeeded),
+  portalUrl: txt(v.portalUrl, 2000), notes: txt(v.notes, 4000),
+});
+
+export function addApplication(v) {
+  const r = doc(col('applications'));
+  local('applications', r.id, appFields(v));
+  write(setDoc(r, { ...appFields(v), createdAt: serverTimestamp() }));
+  return r.id;
+}
+export function updateApplication(id, v) {
+  local('applications', id, { ...withoutId(findApplication(id)), ...appFields(v) });
+  write(setDoc(ref('applications', id), appFields(v), { merge: true }));
+}
+export function deleteApplication(id) {
+  const items = [{ name: 'applications', id }, ...store.requests.filter((q) => q.applicationId === id).map((q) => ({ name: 'requests', id: q.id }))];
+  const before = snapshotDocs(items);
+  const b = writeBatch(db);
+  items.forEach(({ name, id: i }) => { b.delete(ref(name, i)); local(name, i, null); });
+  write(b.commit());
+  return undoFrom(before);
+}
+
+/* ---------- Letter requests ---------- */
+function applyStatus(req, status, on) {
+  req.status = status;
+  if (status === 'not_asked') req.askedOn = '';
+  if (['asked', 'reminded', 'agreed', 'declined', 'submitted'].includes(status) && !req.askedOn) req.askedOn = on;
+  if (status === 'agreed') { req.agreedOn = on; req.repliedOn = req.repliedOn || on; }
+  if (status === 'declined') req.repliedOn = req.repliedOn || on;
+  if (status === 'submitted') req.submittedOn = on;
+  req.snoozedUntil = '';
+  req.dismissedStatus = ''; // a new status makes earlier snoozes and dismissals out of date
+}
+
+/** A status change made by the student (stepper or Edit request): set the dates, and moving to
+    "Followed up, waiting" records a follow-up dated that day, so the advice matches the status. */
+function enterStatus(req, status, on) {
+  const was = req.status;
+  applyStatus(req, status, on);
+  if (status === 'reminded' && was !== 'reminded') req.followUps = [...(req.followUps || []), { on, note: 'Follow-up sent' }];
+}
+
+function saveRequest(req) {
+  const { id, ...rest } = req;
+  local('requests', id, rest);
