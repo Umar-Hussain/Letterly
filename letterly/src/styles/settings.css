@@ -1,0 +1,31 @@
+/* Letterly: Account, settings, "How suggestions work" and draft extras. Values come from tokens.css. */
+
+/* ---------- Account: reminder settings ---------- */
+.settings .settings-group { border: 0; padding: 0; margin: 0 0 var(--s5); min-width: 0; }
+.settings .settings-group + .settings-group,
+.settings .hint + .settings-group { padding-top: var(--s5); border-top: 1px solid var(--line); }
+.settings legend { font: 700 var(--fs-md) var(--font-body); color: var(--ink); padding: 0; margin-bottom: var(--s2); }
+.settings-lede { margin-bottom: var(--s3); }
+
+/* A checkbox with a bold label and a quiet explanation underneath, like the radio rows. */
+.check-rich { min-height: var(--touch); }
+.check-rich > span { display: flex; flex-direction: column; gap: var(--s1); }
+.check-rich .muted { font-size: var(--fs-sm); }
+
+.settings-actions { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+.settings-actions .btn { min-height: var(--touch); }
+
+/* ---------- How suggestions work ---------- */
+.rule-list { padding-left: var(--s5); margin: 0 0 var(--s4); }
+.rule-list li { margin-bottom: var(--s4); padding-left: var(--s1); }
+.rule-text { display: block; }
+.rule-src { display: block; margin-top: var(--s1); color: var(--ink-2); font-size: var(--fs-sm); }
+.rule-ref { font-size: var(--fs-xs); color: var(--ink-2); white-space: nowrap; }
+
+/* ---------- Draft ---------- */
+.draft-note { margin: 0 0 var(--s4); max-width: 640px; }
+.draft-suggested { margin-bottom: var(--s3); }
+.draft-suggested strong { color: var(--ink); }
+
+/* Appearance: toggle buttons with aria-pressed (same look as the selected segment). */
+.segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
