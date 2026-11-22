@@ -39,5 +39,30 @@ service cloud.firestore {
         && (!d().keys().hasAny(['settings']) || okSettings(d().settings))
         && optTs('createdAt') && optTs('updatedAt');
 
+      match /recommenders/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && d().keys().hasOnly(['name', 'title', 'salutation', 'email', 'relationship', 'courses', 'notes', 'createdAt'])
+          && str(d().name, 120) && d().name.size() > 0
+          && str(d().email, 320)
+          && optStr('title', 60) && optStr('salutation', 120)
+          && optStr('relationship', 300) && optStr('courses', 1000) && optStr('notes', 4000)
+          && optTs('createdAt');
+      }
+
+      match /applications/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && d().keys().hasOnly(['university', 'program', 'degree', 'deadline', 'lettersNeeded', 'portalUrl', 'notes', 'createdAt'])
+          && str(d().university, 200) && d().university.size() > 0
+          && str(d().program, 200)
+          && okDate(d().deadline) && d().deadline != ''
+          && optStr('degree', 100) && optStr('portalUrl', 2000) && optStr('notes', 4000)
+          && (!d().keys().hasAny(['lettersNeeded'])
+              || (d().lettersNeeded is number && d().lettersNeeded >= 1 && d().lettersNeeded <= 10))
+          && optTs('createdAt');
+      }
+
+
   }
 }
