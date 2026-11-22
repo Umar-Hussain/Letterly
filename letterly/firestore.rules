@@ -63,6 +63,29 @@ service cloud.firestore {
           && optTs('createdAt');
       }
 
+      match /requests/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && d().keys().hasOnly(['recommenderId', 'applicationId', 'status', 'askedOn', 'repliedOn', 'agreedOn',
+                                 'submittedOn', 'followUps', 'snoozedUntil', 'dismissedStatus', 'notes',
+                                 'createdOn', 'history', 'createdAt', 'updatedAt'])
+          && d().status in statuses()
+          && okId(d().recommenderId)
+          && okId(d().applicationId)
+          && okDate(d().askedOn)
+          && optDate('repliedOn') && optDate('agreedOn') && optDate('submittedOn')
+          && optDate('snoozedUntil') && optDate('createdOn')
+          && (!d().keys().hasAny(['dismissedStatus']) || d().dismissedStatus == '' || d().dismissedStatus in statuses())
+          && optStr('notes', 4000)
+          && d().followUps is list && d().followUps.size() <= 100
+          && d().history is list && d().history.size() <= 500
+          && optTs('createdAt') && optTs('updatedAt');
+      }
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
 
   }
 }
