@@ -268,3 +268,93 @@ function enterStatus(req, status, on) {
 function saveRequest(req) {
   const { id, ...rest } = req;
   local('requests', id, rest);
+  write(setDoc(ref('requests', id), { ...rest, updatedAt: serverTimestamp() }));
+}
+
+export function addRequest(v, today) {
+  const r = doc(col('requests'));
+  const req = {
+    id: r.id, recommenderId: v.recommenderId, applicationId: v.applicationId, status: v.status,
+    askedOn: v.status === 'not_asked' ? '' : String(v.askedOn || '').trim(),
+    repliedOn: '', agreedOn: '', submittedOn: '', followUps: [], snoozedUntil: '', dismissedStatus: '',
+    notes: txt(v.notes, 4000), createdOn: today,
+    history: [{ on: today, status: v.status, note: 'Added' }],
+  };
+  if (v.status === 'agreed') { req.agreedOn = today; req.repliedOn = today; }
+  if (v.status === 'declined') req.repliedOn = today;
+  if (v.status === 'submitted') req.submittedOn = today;
+  if (v.status === 'reminded') req.followUps.push({ on: today, note: 'Follow-up sent' });
+  saveRequest(req);
+  return r.id;
+}
+
+export function updateRequest(id, v, today) {
+  const req = structuredClone(findRequest(id));
+  req.recommenderId = v.recommenderId;
+  req.applicationId = v.applicationId;
+  req.notes = txt(v.notes, 4000);
+  if (req.status !== v.status) {
+    enterStatus(req, v.status, today);
+    req.history = [...(req.history || []), { on: today, status: v.status, note: 'Edited' }];
+  }
+  if (v.status !== 'not_asked') req.askedOn = String(v.askedOn || '').trim();
+  saveRequest(req);
+}
+
+function change(id, fn) {
+  const found = findRequest(id);
+  if (!found) return () => {}; // deleted meanwhile (for example on another device)
+  const before = snapshotDocs([{ name: 'requests', id }]);
+  const req = structuredClone(found);
+  fn(req);
+  saveRequest(req);
+  return undoFrom(before);
+}
+
+export const setStatus = (id, status, today) => change(id, (req) => {
+  enterStatus(req, status, today);
+  req.history = [...(req.history || []), { on: today, status, note: '' }];
+});
+
+/** Record that the student sent an email from the draft screen. */
+export const logSent = (id, kind, today) => change(id, (req) => {
+  if (kind === 'ask') {
+    applyStatus(req, 'asked', today);
+    req.askedOn = today;
+    req.history = [...(req.history || []), { on: today, status: 'asked', note: 'Request sent' }];
+  } else if (kind === 'thanks') {
+    req.history = [...(req.history || []), { on: today, status: req.status, note: 'Thank-you sent' }];
+  } else if (kind === 'outcome') {
+    // Sharing how it went is not a follow-up: history only.
+    req.history = [...(req.history || []), { on: today, status: req.status, note: 'Outcome shared' }];
+  } else {
+    req.followUps = [...(req.followUps || []), { on: today, note: kind === 'materials' ? 'Reminder with upload link' : 'Follow-up sent' }];
+    if (req.status === 'asked') req.status = 'reminded';
+    req.snoozedUntil = '';
+    req.dismissedStatus = '';
+    req.history = [...(req.history || []), { on: today, status: req.status, note: 'Follow-up sent' }];
+  }
+});
+
+export const snooze = (id, days, today) => change(id, (req) => { req.snoozedUntil = addDays(today, days); });
+export const unsnooze = (id) => change(id, (req) => { req.snoozedUntil = ''; req.dismissedStatus = ''; });
+export const dismiss = (id) => change(id, (req) => { req.dismissedStatus = req.status; });
+
+export function deleteRequest(id) {
+  const before = snapshotDocs([{ name: 'requests', id }]);
+  local('requests', id, null);
+  write(deleteDoc(ref('requests', id)));
+  return undoFrom(before);
+}
+
+/* ---------- Profile & settings ---------- */
+export function saveProfile(patch) {
+  const next = { ...store.profile, ...patch, settings: { ...store.profile.settings, ...(patch.settings || {}) } };
+  store.profile = next;
+  emit();
+  write(setDoc(userDoc(), { name: txt(next.name, 120), email: txt(next.email, 320), settings: next.settings, updatedAt: serverTimestamp() }, { merge: true }));
+}
+
+/* ---------- Export & delete everything ---------- */
+export function exportAll() {
+  return {
