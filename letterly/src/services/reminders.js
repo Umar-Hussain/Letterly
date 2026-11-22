@@ -118,3 +118,63 @@ export function plan(data, settings, today, now = new Date()) {
   const hour = Number(settings?.reminderHour ?? 9);
   const days = lookAhead(data, today, prefsFrom(settings));
   // In "urgent" mode a request is announced when it becomes urgent or high risk, not when it first comes due.
+  const due = announcements(days, mode === 'urgent' ? (i) => needs(i) && URGENT_LEVELS.has(i.level.key) : needs);
+  const plans = [];
+
+  for (const { d, day } of days) {
+    const at = atHour(day, hour);
+    if (at <= now) continue;
+    let list;
+    if (mode === 'weekly') {
+      if (at.getDay() !== 1) continue;
+      // Everything that needs you this Monday, plus what starts needing you in the six days after.
+      const ids = new Set();
+      list = [];
+      for (let k = d; k < Math.min(d + 7, days.length); k++) {
+        const src = k === d ? days[k].items.filter(needs) : due[k];
+        for (const i of src) if (!ids.has(i.req.id)) { ids.add(i.req.id); list.push(i); }
+      }
+    } else {
+      // Day 0 lists everything already due; later days list only what starts that day.
+      list = due[d];
+    }
+    if (!list.length) continue;
+    const { title, body } = message(list, mode === 'weekly');
+    plans.push({
+      id: BASE_ID + d, // one id per day: never more than one notification a day
+      title,
+      body,
+      schedule: { at, allowWhileIdle: true },
+      extra: { route: list.length === 1 ? `#/letter/${list[0].req.id}` : '#/' },
+    });
+  }
+  return plans;
+}
+
+export async function reschedule(data, profile, today) {
+  if (!isNative || !profile) return;
+  try {
+    const pending = await LocalNotifications.getPending();
+    const ours = pending.notifications.filter((n) => n.id >= BASE_ID && n.id < BASE_ID + ID_RANGE);
+    if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
+    if ((profile.settings?.reminderMode || 'daily') === 'off' || (await permission()) !== 'granted') return;
+    const plans = plan(data, profile.settings, today);
+    if (plans.length) await LocalNotifications.schedule({ notifications: plans });
+  } catch {
+    // Reminders are a convenience. If the system refuses, the app still shows everything on open.
+  }
+}
+
+export async function cancelAll() {
+  if (!isNative) return;
+  try {
+    const pending = await LocalNotifications.getPending();
+    if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+  } catch { /* nothing to cancel */ }
+}
+
+/** Open the right screen when a notification is tapped. */
+export function onTap(cb) {
+  if (!isNative) return;
+  LocalNotifications.addListener('localNotificationActionPerformed', (e) => cb(e.notification?.extra?.route || '#/'));
+}
