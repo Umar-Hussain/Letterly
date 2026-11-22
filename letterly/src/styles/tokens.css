@@ -1,0 +1,70 @@
+/* Letterly design tokens — defined once, used everywhere.
+   Direction: "quiet desk, loud deadline". Calm cool-paper surfaces and one ink-teal accent;
+   saturated colour is reserved for what needs action, so urgency pops without making the whole
+   screen anxious. Text pairs are checked to at least 4.5:1 in both themes. */
+:root {
+  /* Type */
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-xs: 0.8125rem;  /* 13 */
+  --fs-sm: 0.9375rem;  /* 15 */
+  --fs-md: 1.0625rem;  /* 17 body */
+  --fs-lg: 1.25rem;    /* 20 */
+  --fs-xl: 1.625rem;   /* 26 */
+  --fs-2xl: 2.125rem;  /* 34 */
+  --lh: 1.55;
+
+  /* Space (4-point scale) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+
+  /* Shape */
+  --r: 6px;            /* one radius for everything */
+  --touch: 48px;
+  --maxw: 760px;
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --t-fast: 140ms;
+  --t-med: 260ms;
+  --t-slow: 420ms;     /* the "Letter in" stamp only */
+
+  /* Layout */
+  --tl-gutter: calc(var(--s7) + var(--s6) - var(--s1)); /* timeline date column + node column - gap: 76px */
+
+  /* Light palette */
+  --paper: #eef2f1;
+  --surface: #ffffff;
+  --surface-2: #e3e9e7;
+  --ink: #14212b;
+  --ink-2: #45535e;
+  --line: #c6d1ce;
+  --line-strong: #6b7a84;
+  --accent: #0e6b62;
+  --accent-ink: #0a524b;
+  --accent-soft: #d5ece8;
+  --on-solid: #ffffff;
+  --urgent: #b42318;
+  --urgent-soft: #fde7e4;
+  --soon: #8a5300;
+  --soon-soft: #fcefd6;
+  --watch: #5b4ea3;
+  --watch-soft: #ebe8f8;
+  --calm: #2f6b3a;
+  --calm-soft: #e1f0e3;
+  --done: #2f4f9e;
+  --done-soft: #e3e9f8;
+  --airmail-a: #b42318;
+  --airmail-b: #2f4f9e;
+  --brand: #0e6b62;
+  --on-brand: #ffffff;
+  --shadow: 0 1px 2px rgba(20, 33, 43, .06), 0 8px 24px -12px rgba(20, 33, 43, .18);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1719;
+    --surface: #172225;
+    --surface-2: #1f2d30;
+    --ink: #e7eeec;
+    --ink-2: #a7b5b3;
