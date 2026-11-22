@@ -358,3 +358,31 @@ export function saveProfile(patch) {
 /* ---------- Export & delete everything ---------- */
 export function exportAll() {
   return {
+    app: 'Letterly',
+    exportedAt: new Date().toISOString(),
+    profile: store.profile,
+    recommenders: store.recommenders.map(stripId).map((d, i) => ({ id: store.recommenders[i].id, ...d })),
+    applications: store.applications.map(stripId).map((d, i) => ({ id: store.applications[i].id, ...d })),
+    requests: store.requests.map(stripId).map((d, i) => ({ id: store.requests[i].id, ...d })),
+  };
+}
+
+/** Deletes every document the person owns. Call stop() first so no listener recreates the profile.
+    Needs a connection: the list of documents comes from the server (the offline cache could be missing
+    some), and every batch must be confirmed. Offline it fails fast with code 'unavailable'. */
+export async function deleteAllUserData(uid) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw Object.assign(new Error('Offline'), { code: 'unavailable' });
+  }
+  // Let queued offline edits land first, so none of them recreates a document after we delete it.
+  await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 10000))]);
+  for (const name of COLS) {
+    const snap = await getDocsFromServer(collection(db, 'users', uid, name));
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const b = writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+      await b.commit();
+    }
+  }
+  await deleteDoc(doc(db, 'users', uid));
+}
