@@ -178,3 +178,81 @@ export function toast(message, opts = {}) {
   el.append(x);
   box.append(el);
   clearTimeout(toastTimer);
+  if (!opts.persist) toastTimer = setTimeout(() => {
+    const hadFocus = box.contains(document.activeElement);
+    box.innerHTML = '';
+    if (hadFocus) rescueFocus();
+  }, opts.action ? 9000 : 5000);
+}
+
+export const undoToast = (message, undo) => toast(message, { action: { label: 'Undo', run: () => { undo(); toast('Done, it’s back.'); } } });
+
+/* ---------- Dialogs (native <dialog>: focus stays inside, Esc cancels) ---------- */
+export function confirmDialog({ title, message, confirm = 'Continue', cancel = 'Cancel', danger = false }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog';
+    dlg.setAttribute('aria-labelledby', 'dlg-t');
+    dlg.innerHTML = `<form method="dialog"><h2 id="dlg-t">${esc(title)}</h2><p>${esc(message)}</p>
+      <div class="actions"><button value="cancel" class="btn btn-quiet" autofocus>${esc(cancel)}</button>
+      <button value="ok" class="btn ${danger ? 'btn-danger' : 'btn-primary'}">${esc(confirm)}</button></div></form>`;
+    document.body.append(dlg);
+    dlg.addEventListener('close', () => { const ok = dlg.returnValue === 'ok'; dlg.remove(); resolve(ok); });
+    dlg.showModal();
+  });
+}
+
+/**
+ * A dialog with its own form. render() returns inner HTML; onSubmit(form, dlg) returns true to close.
+ */
+export function formDialog({ title, render, onSubmit }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialog';
+    dlg.setAttribute('aria-labelledby', 'fdlg-t');
+    dlg.innerHTML = `<form novalidate><h2 id="fdlg-t">${esc(title)}</h2>${render()}</form>`;
+    document.body.append(dlg);
+    const form = dlg.querySelector('form');
+    let result = false;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (e.submitter?.value === 'cancel') { dlg.close(); return; }
+      const res = await onSubmit(form, dlg);
+      if (res) { result = res; dlg.close(); }
+    });
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(result); });
+    dlg.showModal();
+  });
+}
+
+/* ---------- The "letter submitted" moment ---------- */
+export function stampMoment(name) {
+  const el = document.createElement('div');
+  el.className = 'stamp-layer';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="stamp"><span class="stamp-top">Letter in</span><span class="stamp-mid">${icon('done')}</span><span class="stamp-bot">${esc(name)}</span></div>`;
+  document.body.append(el);
+  el.addEventListener('click', () => el.remove());
+  setTimeout(() => el.classList.add('out'), 1500);
+  setTimeout(() => el.remove(), 2000);
+}
+
+/* ---------- File download / share ---------- */
+export function downloadFile(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.append(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
