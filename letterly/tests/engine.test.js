@@ -338,3 +338,105 @@ describe('score', () => {
         }
       }
     }
+  });
+  test('closer deadline ranks higher', () => {
+    assert.ok(ev(req(), app(5)).score > ev(req(), app(30)).score);
+    assert.ok(ev(agreed(), app(1)).score > ev(agreed(), app(20)).score);
+  });
+  test('level bands', () => {
+    assert.equal(ev(req({ status: 'not_asked', askedOn: '' }), app(90)).level.key, 'low');
+    assert.equal(ev(req(), app(-1)).level.key, 'urgent');
+  });
+});
+
+describe('ranking', () => {
+  test('needs-you first, then waiting/snoozed, then done; orphans are skipped', () => {
+    const data = {
+      recommenders: [rec],
+      applications: [app(12), { ...app(6), id: 'a2' }],
+      requests: [
+        req({ id: 'A' }),
+        req({ id: 'B', applicationId: 'a2', snoozedUntil: d(3) }),
+        req({ id: 'C', status: 'submitted', submittedOn: d(-1) }),
+        req({ id: 'D', applicationId: 'missing' }),
+      ],
+    };
+    const ranked = rankAll(data, T);
+    assert.deepEqual(ranked.map((i) => i.req.id), ['A', 'B', 'C']);
+    assert.deepEqual(nudges(ranked).map((i) => i.req.id), ['A']);
+  });
+  test('hidden suggestions stay hidden until the status changes', () => {
+    const data = { recommenders: [rec], applications: [app(12)], requests: [req({ dismissedStatus: 'asked' })] };
+    assert.equal(nudges(rankAll(data, T)).length, 0);
+    data.requests[0].dismissedStatus = 'not_asked';
+    assert.equal(nudges(rankAll(data, T)).length, 1);
+  });
+  test('prefs pass through rankAll', () => {
+    const data = { recommenders: [rec], applications: [app(14)], requests: [agreed({ askedOn: d(-30) })] };
+    assert.equal(nudges(rankAll(data, T)).length, 0);
+    assert.equal(nudges(rankAll(data, T, { earlyCheckIn: true })).length, 1);
+  });
+});
+
+test('responsiveness is learned from replies, and a week of silence counts as slow', () => {
+  const mk = (days) => ({ recommenderId: 'r1', askedOn: d(-30), repliedOn: d(-30 + days), status: 'agreed' });
+  assert.equal(responsiveness([mk(1), mk(2)], 'r1', T).level, 'fast');
+  assert.equal(responsiveness([mk(5)], 'r1', T).level, 'average');
+  assert.equal(responsiveness([mk(12)], 'r1', T).level, 'slow');
+  assert.equal(responsiveness([{ recommenderId: 'r1', askedOn: d(-12), status: 'asked' }], 'r1', T).level, 'slow');
+  assert.equal(responsiveness([{ recommenderId: 'r1', askedOn: d(-3), status: 'asked' }], 'r1', T).level, 'unknown');
+  assert.equal(responsiveness([], 'r1', T).level, 'unknown');
+});
+
+describe('email drafts', () => {
+  const base = { student: { name: 'Ayesha Siddiqui' }, rec, req: req(), mentionDeadline: true, offerMaterials: true, easyOut: true, today: T };
+  test('every kind and tone: greeting, signature, no pressure words', () => {
+    for (const kind of Object.keys(KINDS)) {
+      for (const tone of Object.keys(TONES)) {
+        const m = buildEmail({ ...base, kind, tone, app: app(12) });
+        assert.match(m.body, /^Dear Dr\. Khan,/);
+        assert.match(m.body, /Ayesha Siddiqui$/);
+        assert.doesNotMatch(m.body, /urgent|asap|immediately|you must|need a reply|overdue|final notice|right away/i);
+        assert.ok(m.subject.length > 10, kind);
+      }
+    }
+  });
+  test('options are respected', () => {
+    const off = buildEmail({ ...base, kind: 'check_in', tone: 'warm', app: app(12), mentionDeadline: false, offerMaterials: false, easyOut: false });
+    assert.doesNotMatch(off.body, /deadline|due|resend|understand/i);
+  });
+  test('ask: strong letter, easy out, what you will send, portal only after yes', () => {
+    const m = buildEmail({ ...base, kind: 'ask', tone: 'warm', app: app(50) });
+    assert.match(m.body, /strong letter/);
+    assert.match(m.body, /HCI/);
+    assert.match(m.body, /CV, transcript/);
+    assert.match(m.body, /once you have said yes/);
+    assert.match(m.body, /feel free to say no/);
+  });
+  test('follow-up mentions the original request date', () => {
+    assert.match(buildEmail({ ...base, kind: 'check_in', tone: 'warm', app: app(12) }).body, /email of 1 Jun 2026/);
+  });
+  test('reminders include the upload link; after the deadline the wording changes', () => {
+    const a = app(5, { portalUrl: 'https://apply.example.edu/rec' });
+    assert.match(buildEmail({ ...base, kind: 'materials', tone: 'warm', app: a }).body, /https:\/\/apply\.example\.edu\/rec/);
+    assert.match(buildEmail({ ...base, kind: 'final', tone: 'warm', app: a }).body, /already submitted it/);
+    const late = buildEmail({ ...base, kind: 'materials', tone: 'warm', app: app(-2) });
+    assert.match(late.body, /which was due/);
+    assert.doesNotMatch(late.body, /friendly reminder that it is due/);
+  });
+  test('thanks for a decline and for a submitted letter', () => {
+    assert.match(buildEmail({ ...base, kind: 'thanks', tone: 'warm', app: app(5), req: req({ status: 'declined' }) }).subject, /letting me know/);
+    assert.match(buildEmail({ ...base, kind: 'thanks', tone: 'warm', app: app(5), req: req({ status: 'submitted' }) }).body, /let you know how the application goes/);
+  });
+  test('defaultKind follows the engine suggestion when given', () => {
+    assert.equal(defaultKind('asked'), 'check_in');
+    assert.equal(defaultKind('agreed'), 'materials');
+    assert.equal(defaultKind('declined'), 'thanks');
+    assert.equal(defaultKind('agreed', ev(agreed(), app(2))), 'final');
+    assert.equal(defaultKind('agreed', ev(agreed(), app(-1))), 'late');
+    assert.equal(defaultKind('submitted', { action: { kind: 'bogus' } }), 'thanks');
+  });
+  test('mailto encodes everything', () => {
+    assert.equal(mailto('a@b.c', 'Hi there', 'x&y'), 'mailto:a%40b.c?subject=Hi%20there&body=x%26y');
+  });
+});
