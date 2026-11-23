@@ -118,3 +118,143 @@ function route(focus = 'title') {
     notice = '';
     return paintAuth(v, focus);
   }
+  if (authRoute) { location.replace(takeRememberedRoute(user) || '#/'); return; }
+  let view;
+  if (D.store.error) view = errorView(D.store.error);
+  else if (D.isLoading()) view = { ...loadingView(), live: true };
+  else view = appView(r);
+  paintApp(view, focus);
+}
+
+window.addEventListener('hashchange', () => route('title'));
+
+/* ---------- Painting ---------- */
+function paintSplash() {
+  root.innerHTML = `<div class="splash" role="status"><p class="wordmark big"><span class="wordmark-dot" aria-hidden="true"></span>Letterly</p><span class="sr-only">Opening Letterly…</span><span class="spinner lg" aria-hidden="true"></span></div>`;
+}
+
+function paintBare(v) {
+  root.innerHTML = v.html;
+  document.title = 'Letterly';
+}
+
+function paintAuth(v, focus) {
+  root.innerHTML = v.html;
+  document.title = `${v.title} · Letterly`;
+  focusAfterPaint(focus);
+}
+
+const TABS = [
+  ['today', '#/', 'today', 'My requests'],
+  ['people', '#/people', 'people', 'Recommenders'],
+  ['programs', '#/programs', 'school', 'Programs'],
+  ['account', '#/account', 'me', 'Account'],
+];
+
+function ensureShell() {
+  if (root.querySelector('.app')) return;
+  root.innerHTML = `<div class="app">
+    <a class="skip" href="#main" data-action="skip">Skip to content</a>
+    <header class="topbar"><div class="topbar-in">
+      <a class="wordmark" href="#/"><span class="wordmark-dot" aria-hidden="true"></span>Letterly</a>
+      <nav class="tabs" aria-label="Main">${TABS.map(([k, href, ic, label]) =>
+        `<a href="${href}" data-tab="${k}">${C.icon(ic)}<span>${label}</span>${k === 'today' ? '<span class="badge" hidden></span>' : ''}</a>`).join('')}</nav>
+    </div></header>
+    <div class="banner-slot" id="banner-slot"></div>
+    <main id="main" class="page" tabindex="-1"></main>
+  </div>`;
+}
+
+/* ---------- Focus after in-place repaints (QA-06): never let focus fall to <body> ---------- */
+let pendingFocus = null;   // selector an action asked for after its live repaint
+let lastWasLoading = false;
+function focusKey(el) {
+  if (!el || el === document.body || !el.isConnected) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  if (el.tagName === 'SUMMARY' && el.parentElement?.id) return `#${CSS.escape(el.parentElement.id)} > summary`;
+  if (el.dataset?.action) {
+    return ['action', 'id', 'status', 'days', 'theme']
+      .filter((k) => el.dataset[k] != null)
+      .map((k) => `[data-${k}="${CSS.escape(el.dataset[k])}"]`).join('');
+  }
+  const href = el.getAttribute?.('href');
+  if (href) return `a[href="${CSS.escape(href)}"]`;
+  return null;
+}
+/** Ask for focus on `sel` after the repaint an action is about to cause (falls back to the h1). */
+function focusNext(sel) { pendingFocus = sel; }
+
+function paintApp(view, focus) {
+  ensureShell();
+  const main = document.getElementById('main');
+  // Coming out of the loading skeleton (e.g. right after sign-in): treat it as arriving on a page.
+  if (!focus && lastWasLoading && !view.loading) focus = 'title';
+  lastWasLoading = !!view.loading;
+  if (focus === 'title') pendingFocus = null;
+  let restore = null;
+  if (!focus) {
+    const active = document.activeElement;
+    const inMain = active && main.contains(active) && active !== main;
+    const lost = !active || active === document.body;
+    if (pendingFocus) { restore = pendingFocus; pendingFocus = null; } else if (inMain) restore = focusKey(active) || '#page-title';
+    else if (lost) restore = '#page-title';
+  }
+  const keepScroll = focus !== 'title';
+  const y = window.scrollY;
+  main.innerHTML = `<div class="page-in${focus === 'title' ? ' enter' : ''}">${view.html}</div>`;
+  currentLive = !!view.live;
+  document.title = `${view.title} · Letterly`;
+  root.querySelectorAll('[data-tab]').forEach((a) => {
+    if (a.dataset.tab === (view.tab || '')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  updateBadge();
+  updateBanner();
+  afterPaint();
+  if (keepScroll) window.scrollTo(0, y);
+  focusAfterPaint(focus || restore);
+}
+
+function focusAfterPaint(focus) {
+  if (!focus) return;
+  if (focus === 'title' && /[?&]why\b/.test(location.hash)) {
+    // "Why this one?": show the explanation itself, not the top of the page (QA-12).
+    const why = document.getElementById('why');
+    const sum = why?.querySelector('summary');
+    if (sum) {
+      why.open = true;
+      sum.focus({ preventScroll: true });
+      why.scrollIntoView({ block: 'start', behavior: 'auto' });
+      return;
+    }
+  }
+  if (focus === 'title') {
+    window.scrollTo(0, 0);
+    document.getElementById('page-title')?.focus({ preventScroll: true });
+    return;
+  }
+  const el = root.querySelector(focus);
+  (el || document.getElementById('page-title'))?.focus({ preventScroll: true });
+}
+
+function updateBadge() {
+  const b = root.querySelector('.badge');
+  if (!b || D.isLoading()) return;
+  const n = countNeeds(D.store, today(), prefs());
+  b.hidden = !n;
+  b.textContent = n;
+  b.setAttribute('aria-label', n === 1 ? '1 request needs you' : `${n} requests need you`);
+}
+
+function updateBanner() {
+  const slot = document.getElementById('banner-slot');
+  if (!slot) return;
+  slot.innerHTML = navigator.onLine ? '' : `<div class="banner" role="status">${C.icon('offline')}<span>You’re offline. Changes are saved on this device and sync when you’re back.</span></div>`;
+}
+window.addEventListener('online', () => { updateBanner(); C.toast('Back online. Everything is syncing.'); });
+window.addEventListener('offline', updateBanner);
+
+function afterPaint() {
+  if (root.querySelector('form[data-form="letter"]')) syncLetterForm();
+  if (root.querySelector('#draft-form')) snapshotDraft();
+}
+
