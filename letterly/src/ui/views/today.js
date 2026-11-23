@@ -258,3 +258,16 @@ export function todayView(ctx) {
     const items = shown.filter((i) => bucketOf(i) === key).sort((a, b) => a.daysLeft - b.daysLeft || b.score - a.score);
     if (!items.length) continue;
     html += `<h3 class="tl-group">${label} <span class="count">${items.length}</span></h3><ol class="timeline">${items.map(row).join('')}</ol>`;
+  }
+  if (todayState.onlyMine && !need.length && !allIn) {
+    html += '<p class="muted pad">Nothing needs you right now. Turn off “Only what needs me” to see every request.</p>';
+  }
+  if (done.length && (!todayState.onlyMine || allIn)) {
+    html += `<details class="tl-done"${allIn ? ' open' : ''}><summary>Letters in <span class="count">${done.length}</span></summary><ol class="timeline">${done.map(row).join('')}</ol></details>`;
+  }
+  html += `<a class="btn btn-secondary add-letter" href="#/letter/new">${icon('plus')}Add a request</a></section>`;
+  return { title: 'My requests', html };
+}
+
+/** Number of requests that need the student today (tab badge, notifications). */
+export const countNeeds = (data, today, prefs) => nudges(rankAll(data, today, prefs || data?.profile?.settings || {})).length;
