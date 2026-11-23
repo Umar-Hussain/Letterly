@@ -158,3 +158,103 @@ function progress(ranked, today) {
   if (!counted.length) return '';
   const inCount = counted.filter((i) => i.status === 'submitted').length;
   const total = counted.length;
+  const next = ranked
+    .filter((i) => i.level.key !== 'done' && !i.noDeadline && diffDays(i.app.deadline, today) >= 0)
+    .map((i) => i.app.deadline)
+    .sort()[0];
+  const pct = Math.round((inCount / total) * 100);
+  return `<div class="hub-progress">
+    <p class="hub-progress-text">${inCount} of ${plural(total, 'letter')} in.${next ? ` Next deadline ${esc(fmtDay(next))}.` : ''}</p>
+    <div class="meter hub-meter" role="img" aria-label="${inCount} of ${plural(total, 'letter')} submitted"><span style="width:${pct}%"></span></div>
+  </div>`;
+}
+
+function mostAtRisk(top) {
+  const fu = lastFollowUp(top.req);
+  const meta = [fu ? `Followed up ${fmtDay(fu)}.` : '', remindersNote(top)].filter(Boolean);
+  return `<section class="next-up lv-${top.level.key}" aria-labelledby="next-h">
+    <div class="airmail" aria-hidden="true"></div>
+    <div class="next-inner">
+      <div class="next-head"><h2 id="next-h" class="next-label">Most at risk</h2>${riskChip(top.level)}</div>
+      <p class="next-who"><a href="#/letter/${top.req.id}">${esc(recName(top.rec))}</a></p>
+      <p class="next-prog"><span class="prog-name">${esc(top.app.program)}</span>, ${esc(top.app.university)}</p>
+      <p class="next-reason">${esc(top.reason)}</p>
+      ${meta.length ? `<p class="next-meta">${meta.map(esc).join(' ')}</p>` : ''}
+      <div class="next-actions">${actionLink(top)}${backupLink(top)}
+        <button type="button" class="btn btn-quiet" data-action="snooze" data-id="${top.req.id}" data-days="2">Remind me in 2 days</button>
+        <a class="next-why" href="#/letter/${top.req.id}?why">Why this one?</a></div>
+    </div>
+  </section>`;
+}
+
+function nextCheckText(active, today) {
+  const dates = active.map((i) => i.nextCheck).filter((d) => d && isValidDate(d) && diffDays(d, today) >= 0).sort();
+  return dates.length ? fmtDay(dates[0]) : '';
+}
+
+export function todayView(ctx) {
+  const { data, profile, today } = ctx;
+  const hello = greeting(profile?.name);
+  const head = (lede, extra = '') => `<header class="page-head hub-head">
+      <h1 id="page-title" tabindex="-1">My requests</h1>
+      <p class="lede">${lede}</p>${extra}</header>`;
+
+  if (!data.recommenders.length && !data.requests.length) {
+    return {
+      title: 'My requests',
+      html: `${head(esc(`${hello} Let’s get your recommendation letters in order.`))}
+      <section class="empty-hero">
+        <div class="empty-art" aria-hidden="true"><div class="envelope small"><div class="envelope-flap"></div></div></div>
+        <div>
+          <h2>Start with the people writing for you</h2>
+          <p>Add a professor or supervisor you plan to ask. Then add your programs, and Letterly will tell you who to follow up with and when, with a reason you can see.</p>
+          <a class="btn btn-primary" href="#/people/new">${icon('plus')}Add your first recommender</a>
+        </div>
+      </section>`,
+    };
+  }
+
+  const ranked = rankAll(data, today, prefsOf(ctx));
+  if (!ranked.length) {
+    return {
+      title: 'My requests',
+      html: `${head(esc(`${hello} You’ve added your recommenders. One step to go.`))}
+      <section class="empty-hero">
+        <div class="empty-art" aria-hidden="true"><div class="envelope small"><div class="envelope-flap"></div></div></div>
+        <div>
+          <h2>Connect a recommender to a program</h2>
+          <p>A request is one person writing for one program. Add it, say whether you’ve asked yet, and your timeline starts here.</p>
+          <a class="btn btn-primary" href="#/letter/new">${icon('plus')}Add a request</a>
+        </div>
+      </section>`,
+    };
+  }
+
+  const need = nudges(ranked);
+  const active = ranked.filter((i) => i.level.key !== 'done');
+  const done = ranked.filter((i) => i.level.key === 'done');
+  const allIn = !active.length;
+  const top = need[0];
+
+  const lede = allIn ? `${hello} Every letter is in. That’s the hard part done.` : `${hello} ${summary(need.length)}`;
+  let html = head(esc(lede), progress(ranked, today));
+
+  if (top) {
+    html += mostAtRisk(top);
+  } else if (allIn) {
+    html += `<section class="calm" aria-label="All letters in"><p>${icon('done')}<span>Thank each recommender, and tell them how it went once you hear back.</span></p></section>`;
+  } else {
+    const next = nextCheckText(active, today);
+    html += `<section class="calm" aria-label="All clear"><p>${icon('done')}<span>You’re on top of everything.${next ? ` Next check-in: ${esc(next)}.` : ''}</span></p></section>`;
+  }
+
+  html += runway(ranked);
+
+  const shown = todayState.onlyMine ? ranked.filter((i) => i.needsYou) : ranked;
+  html += `<section class="timeline-wrap" aria-labelledby="tl-h">
+    <div class="tl-head"><h2 id="tl-h">Your deadlines</h2>
+      ${allIn ? '' : `<label class="switch"><input type="checkbox" data-action="only-mine" ${todayState.onlyMine ? 'checked' : ''}><span class="switch-ui" aria-hidden="true"></span>Only what needs me</label>`}</div>`;
+  for (const [key, label] of BUCKETS) {
+    const items = shown.filter((i) => bucketOf(i) === key).sort((a, b) => a.daysLeft - b.daysLeft || b.score - a.score);
+    if (!items.length) continue;
+    html += `<h3 class="tl-group">${label} <span class="count">${items.length}</span></h3><ol class="timeline">${items.map(row).join('')}</ol>`;
