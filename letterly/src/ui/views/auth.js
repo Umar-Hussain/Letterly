@@ -58,3 +58,23 @@ export function signUpView() {
     </form>
     <div class="or" role="separator"><span>or</span></div>
     ${googleButton('Continue with Google')}
+    <p class="auth-switch">Already have an account? <a href="#/signin">Sign in</a></p>`, 'Create your account');
+}
+
+export function resetView(params) {
+  if (params.sent) {
+    return shell(`
+      <h1 id="page-title" tabindex="-1">Check your inbox</h1>
+      <p class="auth-sub">If <strong>${esc(params.sent)}</strong> has an account, a reset link is on its way. It can take a minute, and it sometimes lands in spam.</p>
+      <a class="btn btn-primary btn-block" href="#/signin?email=${encodeURIComponent(params.sent)}">Back to sign in</a>
+      <p class="auth-switch">Nothing arrived? <a href="#/reset?email=${encodeURIComponent(params.sent)}">Send it again</a></p>`, 'Check your inbox');
+  }
+  return shell(`
+    <h1 id="page-title" tabindex="-1">Reset your password</h1>
+    <p class="auth-sub">Enter the email you signed up with and we’ll send you a link to choose a new password.</p>
+    <form data-form="reset" novalidate>
+      ${field({ id: 'email', label: 'Email', type: 'email', autocomplete: 'email', inputmode: 'email', value: params.email || '', spellcheck: false })}
+      <button type="submit" class="btn btn-primary btn-block">Send reset link</button>
+    </form>
+    <p class="auth-switch"><a href="#/signin">Back to sign in</a></p>`, 'Reset your password');
+}
