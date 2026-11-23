@@ -78,3 +78,68 @@ export function accountView(ctx, perm) {
           <label class="check check-rich"><input type="checkbox" name="earlyCheckIn" id="earlyCheckIn" aria-describedby="earlyCheckIn-hint"${s.earlyCheckIn ? ' checked' : ''}>
             <span><strong>Add an early check-in ${REMIND.early} days before</strong>
             <span class="muted" id="earlyCheckIn-hint">Only for letters you asked for at least ${esc(WEEKS(LEAD.earlyCheckInMin))} ahead. It counts toward the limit, so it replaces the last reminder.</span></span></label>
+          <label class="check check-rich"><input type="checkbox" name="strict" id="strict" aria-describedby="strict-hint"${s.strict ? ' checked' : ''}>
+            <span><strong>Keep it to one reminder per letter</strong>
+            <span class="muted" id="strict-hint">Some advisers suggest a single reminder. We’ll skip the short last one, and if you also chose the early check-in, that becomes your one reminder.</span></span></label>
+        </fieldset>
+
+        <div class="form-actions"><button type="submit" class="btn btn-primary">Save reminders</button>
+        ${native && perm !== 'granted' && perm !== 'denied' ? '<button type="button" class="btn btn-secondary" data-action="allow-notifications">Allow notifications</button>' : ''}</div>
+      </form></section>
+
+    <section class="panel" aria-labelledby="look-h"><h2 id="look-h">Appearance</h2>
+      <div class="segmented" role="group" aria-labelledby="look-h">
+        ${[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) =>
+          `<button type="button" aria-pressed="${(s.theme || 'system') === v}" data-action="theme" data-theme="${v}">${l}</button>`).join('')}
+      </div></section>
+
+    <section class="panel" aria-labelledby="data-h"><h2 id="data-h">Your data</h2>
+      <p>Download everything you’ve saved, as a file you can keep or open in any text editor.</p>
+      <div class="settings-actions">
+        <button type="button" class="btn btn-secondary" data-action="export">Download my data</button>
+        <a class="btn btn-quiet" href="#/how">How suggestions work</a>
+      </div></section>
+
+    <div class="row-actions"><button type="button" class="btn btn-secondary" data-action="signout">Sign out</button></div>
+
+    <section class="panel danger-zone" aria-labelledby="del-h"><h2 id="del-h">Delete account</h2>
+      <p>This permanently erases your account and every request, recommender and program in it. It can’t be undone, so download your data first if you might want it.</p>
+      <button type="button" class="btn btn-danger" data-action="delete-account">Delete my account</button></section>`,
+  };
+}
+
+export function howView() {
+  const levels = LEVELS.map((l) => esc(l.label)).join(', ');
+  return {
+    title: 'How suggestions work', tab: 'account',
+    html: `<a class="back" href="#/account">${icon('back')}Back to Account</a>
+    <header class="page-head"><h1 id="page-title" tabindex="-1">How suggestions work</h1>
+    <p class="lede">No black box. Every suggestion comes from a few simple rules taken from university advice on asking for letters, and each request shows its own working under “Why this suggestion?”.</p></header>
+    <section class="prose how">
+      <h2>The timing rules</h2>
+      <ol class="rule-list">
+        ${RULES.map((r) => `<li><span class="rule-text">${esc(r.text)}</span>${sourceLine(r.ref)}</li>`).join('')}
+      </ol>
+
+      <h2>What makes a request rise to the top</h2>
+      <ul>
+        <li><strong>The deadline.</strong> We compare the days left with the notice a letter needs: about ${esc(WEEKS(NEED.not_asked))} if you haven’t asked yet, at least ${esc(WEEKS(NEED.asked))} once you have, and about ${esc(WEEKS(NEED.agreed))} once they’ve said yes (our estimate). With a week or less left and no yes, a request is marked Urgent. Within a risk level, the sooner deadline comes first.</li>
+        <li><strong>Silence.</strong> The longer since your last message without a reply, the higher it goes.</li>
+        <li><strong>Their habits.</strong> If someone usually takes a while to reply, their request moves up a little. It never makes us suggest writing sooner. We learn this only from your own requests.</li>
+        <li><strong>A no.</strong> If someone can’t write, finding a replacement moves up quickly.</li>
+      </ul>
+      <p>Together these give each request a risk level: ${levels}.</p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li>In Account, you can add an early check-in ${REMIND.early} days before the deadline, or keep it to one reminder per letter. Both still respect the limit above.</li>
+        <li>Phone notifications come at most once a day, on the day something starts needing you, at the time you pick.</li>
+        <li>If a program’s portal already emails your recommender (Interfolio does, ${esc(PORTAL_REMINDER_DAYS.map((n) => plural(n, 'day')).join(' and '))} before), we move our reminder so they don’t get two on the same day.</li>
+        <li>You can snooze or hide any suggestion. A hidden one comes back only if the request’s status changes.</li>
+      </ul>
+
+      <h2>What we can’t see</h2>
+      <p>Letterly doesn’t read your inbox or the application portals. It works from what you tell it, so a quick status update after each reply keeps the advice right.</p>
+    </section>`,
+  };
+}
