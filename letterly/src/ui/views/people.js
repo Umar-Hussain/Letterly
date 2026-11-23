@@ -118,3 +118,36 @@ export function programsView(ctx) {
       const pct = Math.min(100, Math.round((inCount / need) * 100));
       return `<li class="program">
         <div class="program-date">${dated ? `<span>${esc(fmtDay(a.deadline))}</span><span class="muted">${esc(relDays(days))}</span>` : '<span>No deadline yet</span>'}</div>
+        <div class="program-main">
+          <h2 class="program-name"><a href="#/programs/${a.id}/edit">${esc(a.program)}</a></h2>
+          <p class="muted">${esc(a.university)}${a.degree ? `, ${esc(a.degree)}` : ''}</p>
+          <div class="meter" role="img" aria-label="${inCount} of ${need} letters submitted"><span style="width:${pct}%"></span></div>
+          <p class="program-count">${inCount} of ${need} letters in.${missing ? ` <a href="#/letter/new?app=${encodeURIComponent(a.id)}">${missing === 1 ? 'One more to ask' : `${missing} more to ask`}</a>` : ''}</p>
+        </div></li>`;
+    }).join('')}</ol>
+    <p class="source-line">Letterly can’t see application portals. When a portal says a letter has arrived, mark it Submitted here.</p>`,
+  };
+}
+
+export function programFormView(ctx, id) {
+  const a = id ? findApplication(id) : null;
+  if (id && !a) return notFound('This program was removed.');
+  const v = a || { university: '', program: '', degree: 'Master’s', deadline: '', lettersNeeded: 3, portalUrl: '', notes: '' };
+  return {
+    title: a ? 'Edit program' : 'Add a program', tab: 'programs',
+    html: `<a class="back" href="#/programs">${icon('back')}Back to Programs</a>
+    <header class="page-head"><h1 id="page-title" tabindex="-1">${a ? 'Edit program' : 'Add a program'}</h1></header>
+    <form class="form" data-form="program" data-id="${esc(id || '')}" novalidate>
+      ${field({ id: 'university', label: 'University', value: v.university })}
+      ${field({ id: 'program', label: 'Program', value: v.program, hint: 'For example MSc Computer Science.' })}
+      <div class="two">${select({ id: 'degree', label: 'Degree', value: v.degree, options: [{ value: 'Master’s', label: 'Master’s' }, { value: 'PhD', label: 'PhD' }, { value: 'Other', label: 'Other' }] })}
+      ${field({ id: 'lettersNeeded', label: 'Letters needed', value: String(v.lettersNeeded ?? 3), inputmode: 'numeric' })}</div>
+      ${field({ id: 'deadline', label: 'Letter deadline', value: v.deadline, inputmode: 'numeric', hint: `Type it as YYYY-MM-DD, for example ${addDays(ctx.today, 45)}. Check the portal: letters are sometimes due after the application.` })}
+      ${field({ id: 'portalUrl', label: 'Application portal link', optional: true, type: 'url', value: v.portalUrl, hint: 'Starts with https://. We add it to reminder emails so your recommender can find the upload page.' })}
+      ${field({ id: 'notes', label: 'Notes', optional: true, multiline: true, value: v.notes })}
+      <div class="form-actions"><button type="submit" class="btn btn-primary">${a ? 'Save changes' : 'Save program'}</button>
+      <a class="btn btn-quiet" href="#/programs">Cancel</a>
+      ${a ? `<button type="button" class="btn btn-quiet danger-text push" data-action="delete-program" data-id="${id}">Delete program</button>` : ''}</div>
+    </form>`,
+  };
+}
