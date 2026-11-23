@@ -108,3 +108,78 @@ export function letterView(ctx, id) {
     : `${esc(fmtDate(app.deadline))} (${esc(relDays(item.daysLeft))})`;
   h += `<section aria-labelledby="who-h"><h2 id="who-h">Details</h2><dl class="facts">
     <dt>Recommender</dt><dd><a href="#/people/${rec.id}">${esc(recName(rec))}</a>${rec.relationship ? `, ${esc(rec.relationship)}` : ''}</dd>
+    <dt>Email</dt><dd><a href="mailto:${esc(rec.email)}">${esc(rec.email)}</a></dd>
+    <dt>Replies</dt><dd>${esc(resp.label)}</dd>
+    <dt>Deadline</dt><dd>${deadlineText}</dd>
+    ${isValidDate(req.askedOn) ? `<dt>Asked</dt><dd>${esc(fmtDate(req.askedOn))}</dd>` : ''}
+    ${portal ? `<dt>Application portal</dt><dd><a href="${esc(portal)}" target="_blank" rel="noopener">Open the application portal<span class="sr-only"> (opens in a new tab)</span></a></dd>` : ''}
+    ${req.notes ? `<dt>Notes</dt><dd>${esc(req.notes)}</dd>` : ''}
+  </dl></section>`;
+
+  const hist = [...(req.history || [])].reverse();
+  if (hist.length) {
+    h += `<section aria-labelledby="hist-h"><h2 id="hist-h">History</h2><ol class="history">
+      ${hist.map((x) => `<li><span class="h-date">${esc(fmtDay(x.on))}</span><span>${esc(x.note || STATUS[x.status]?.label || '')}${x.note && STATUS[x.status] ? ` <span class="muted">· ${esc(STATUS[x.status].label)}</span>` : ''}</span></li>`).join('')}
+    </ol></section>`;
+  }
+
+  h += `<div class="row-actions page-end"><a class="btn btn-secondary" href="#/letter/${id}/edit">Edit request</a>
+    <button type="button" class="btn btn-quiet danger-text" data-action="delete-letter" data-id="${id}">Delete request</button></div>`;
+  return { title: `${recName(rec)}, ${app.program}`, html: h, tab: 'today' };
+}
+
+/* ---------- Add / edit ---------- */
+export const TITLES = [{ value: '', label: 'No title' }, { value: 'Dr.', label: 'Dr.' }, { value: 'Prof.', label: 'Prof.' }, { value: 'Mr.', label: 'Mr.' }, { value: 'Ms.', label: 'Ms.' }];
+
+export function letterFormView(ctx, id, params) {
+  const editing = id ? findRequest(id) : null;
+  if (id && !editing) return notFound('That request was deleted, or the link is out of date.');
+  const { data, today } = ctx;
+  const v = editing || { recommenderId: params.rec || (data.recommenders.length === 1 ? data.recommenders[0].id : ''), applicationId: params.app || '', status: 'not_asked', askedOn: '', notes: '' };
+  const recs = [...data.recommenders].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  const apps = [...data.applications].sort((a, b) => String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')));
+  const recOpts = [{ value: '', label: recs.length ? 'Choose a person' : 'Add someone below' }, ...recs.map((r) => ({ value: r.id, label: recName(r) })), { value: '__new', label: '+ Someone new' }];
+  const appOpts = [{ value: '', label: apps.length ? 'Choose a program' : 'Add a program below' }, ...apps.map((a) => ({ value: a.id, label: `${a.program}, ${a.university}` })), { value: '__new', label: '+ A new program' }];
+  const statusOpts = STATUS_ORDER.map((k) => ({ value: k, label: STATUS[k].label }));
+  const back = editing ? `#/letter/${editing.id}` : '#/';
+  const title = editing ? 'Edit request' : 'Add a request';
+
+  return {
+    title,
+    tab: 'today',
+    html: `<a class="back" href="${back}">${icon('back')}${editing ? 'Back to the request' : 'Back to My requests'}</a>
+    <header class="page-head"><h1 id="page-title" tabindex="-1">${title}</h1>
+    <p class="lede">One person, writing for one program.</p></header>
+    <form class="form" data-form="letter" data-id="${esc(editing?.id || '')}" novalidate>
+      <fieldset><legend>Who and where</legend>
+        ${select({ id: 'recommenderId', label: 'Recommender', value: v.recommenderId, options: recOpts })}
+        <div class="sub" id="new-rec" hidden>
+          ${field({ id: 'nr_name', label: 'Their name', autocomplete: 'off' })}
+          ${select({ id: 'nr_title', label: 'Title', value: 'Dr.', options: TITLES })}
+          ${field({ id: 'nr_email', label: 'Their email', type: 'email', inputmode: 'email', spellcheck: false, hint: 'For example name@university.edu.' })}
+        </div>
+        ${select({ id: 'applicationId', label: 'Program', value: v.applicationId, options: appOpts })}
+        <div class="sub" id="new-app" hidden>
+          ${field({ id: 'na_university', label: 'University' })}
+          ${field({ id: 'na_program', label: 'Program', hint: 'For example MSc Computer Science.' })}
+          ${select({ id: 'na_degree', label: 'Degree', value: 'Master’s', options: [{ value: 'Master’s', label: 'Master’s' }, { value: 'PhD', label: 'PhD' }] })}
+          ${field({ id: 'na_deadline', label: 'Letter deadline', inputmode: 'numeric', hint: `Type it as YYYY-MM-DD, for example ${addDays(today, 45)}.` })}
+        </div>
+      </fieldset>
+      <fieldset><legend>Where it stands</legend>
+        ${select({ id: 'status', label: 'Status', value: v.status, options: statusOpts })}
+        <p class="portal-tip${v.status === 'not_asked' ? ' is-on' : ''}">${icon('asked')}<span>${esc(PORTAL_TIP)}</span></p>
+        <div id="asked-wrap"${v.status === 'not_asked' ? ' hidden' : ''}>
+          ${field({ id: 'askedOn', label: 'Day you sent the request', value: v.askedOn, inputmode: 'numeric', hint: 'Type it as YYYY-MM-DD.',
+            trailing: '<button type="button" class="btn btn-quiet btn-small" data-action="fill-today" data-target="askedOn">Today</button>' })}
+        </div>
+        ${field({ id: 'notes', label: 'Notes', optional: true, multiline: true, value: v.notes, hint: 'Anything worth remembering, like “prefers a printed CV”.' })}
+      </fieldset>
+      <div class="form-actions">
+        ${editing ? '<button type="submit" class="btn btn-primary" data-intent="finish">Save changes</button>'
+          : '<button type="submit" class="btn btn-primary" data-intent="finish">Save and finish</button><button type="submit" class="btn btn-secondary" data-intent="another">Save, then add another</button>'}
+        <a class="btn btn-quiet" href="${back}">Cancel</a>
+      </div>
+    </form>`,
+  };
+}
