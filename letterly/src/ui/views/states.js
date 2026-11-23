@@ -38,3 +38,23 @@ export function errorView(err) {
   };
 }
 
+export function notFound(message) {
+  return {
+    title: 'Nothing here',
+    html: `<section class="state-card">
+      <h1 id="page-title" tabindex="-1">Nothing here</h1>
+      <p>${esc(message || 'This page doesn’t exist.')}</p>
+      <a class="btn btn-primary" href="#/">Back to My requests</a></section>`,
+  };
+}
+
+/** Shown only if the app was built without Firebase keys (a build mistake, never seen by students). */
+export function notConfiguredView() {
+  return {
+    title: 'Letterly',
+    shell: 'bare',
+    html: `<main id="main" class="bare" tabindex="-1"><section class="state-card" role="alert">
+      <h1 id="page-title" tabindex="-1">Letterly can’t start</h1>
+      <p>This copy of the app is missing its connection settings. Please install the latest version.</p></section></main>`,
+  };
+}
