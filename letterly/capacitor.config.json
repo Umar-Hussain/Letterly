@@ -1,0 +1,10 @@
+{
+  "appId": "app.letterly.student",
+  "appName": "Letterly",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com"] },
+    "LocalNotifications": { "smallIcon": "ic_stat_letterly", "iconColor": "#0e6b62" }
+  }
+}
