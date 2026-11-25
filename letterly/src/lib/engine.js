@@ -448,3 +448,110 @@ export function evaluate(req, { today, rec, app, resp, prefs, replacedBy } = {})
       const sinceAsk = isValidDate(req.askedOn) ? Math.max(0, diffDays(today, req.askedOn)) : since;
       out.reason = `${who} hasn't replied in ${plural(sinceAsk, 'day')}, even after your follow-up${lastFu ? ` on ${fmtDay(lastFu)}` : ''}. Try their office hours, or ask someone else as a backup.`;
     } else {
+      out.action = { type: 'wait', label: `Wait until ${fmtDay(dueOn)}`, due: false };
+      out.reason = `You followed up ${ago(since)}. If there's still no reply by ${fmtDay(dueOn)}, try office hours or ask a backup.`;
+    }
+    return done(out);
+  }
+
+  /* Agreed: main reminder 7 d before [3.8], final 2 d before if not in [3.12], max 2 [2.6]. */
+  addF(deadlineFactor(daysLeft, hasDeadline, 'agreed'));
+  const sinceYesFrom = isValidDate(req.agreedOn) ? req.agreedOn : null;
+  const after = sinceYesFrom ? follows.filter((f) => dayNum(f.on) >= dayNum(sinceYesFrom)) : follows;
+  const cap = prefs.strict ? REMIND.strictMax : REMIND.max;
+  out.remindersSent = after.length;
+  out.remindersLeft = Math.max(0, cap - after.length);
+  if (!hasDeadline) {
+    respFactor();
+    out.action = { type: 'wait', label: 'Nothing to do yet', due: false };
+    out.reason = `${who} said yes. Add the deadline and we'll time one friendly reminder for a week before it.`;
+    return done(out);
+  }
+  const portal = out.portalReminders;
+  // Windows, latest first. With portal reminders, the main one moves to T-6 so it doesn't land on the portal's
+  // T-7 email [1.1] (assumption: one day after the portal's T-7; no source names a day).
+  const windows = [];
+  if (prefs.earlyCheckIn && leadTime !== null && leadTime >= LEAD.earlyCheckInMin) windows.push({ key: 'early', day: REMIND.early });
+  windows.push({ key: 'main', day: portal ? REMIND.main - 1 : REMIND.main });
+  windows.push({ key: 'final', day: REMIND.final });
+  const sentSince = (day) => after.some((f) => dayNum(f.on) >= dayNum(deadline) - day);
+  let cur = null;
+  for (const w of windows) if (daysLeft <= w.day) cur = w;
+  const nextWin = windows.find((w) => w.day < (cur ? cur.day : Infinity) && daysLeft > w.day);
+  const openNow = cur && !sentSince(cur.day) && after.length < cap;
+  if (daysLeft <= REMIND.final) add('Not submitted yet', LAST_DAYS_PTS, 'The letter isn’t marked as submitted.', '[3.12]');
+  if (openNow) add('Reminder due', REMINDER_DUE_PTS, cur.key === 'final' ? 'A short last reminder fits now.' : 'A friendly reminder fits now.', cur.key === 'final' ? '[3.12], [3.13]' : '[3.8], [3.9]');
+  respFactor();
+
+  if (openNow) {
+    // 48 h since the last message [2.1]; inside the last day, 1 day is enough [3.12] (unless the portal emails at T-1 [1.1]).
+    const gap = cur.key === 'final' && daysLeft <= REMIND.finalShort && !portal ? 1 : COOLDOWN;
+    if (since >= gap || !lc) {
+      const label = { early: 'Check in', main: 'Send a friendly reminder', final: 'Send a short last reminder' }[cur.key];
+      out.action = { type: 'remind_materials', label, due: true, kind: cur.key === 'final' ? 'final' : 'materials' };
+      out.reason = cur.key === 'final'
+        ? `Your deadline ${dw} and ${who}'s letter isn't marked submitted. One short reminder is fine now.`
+        : `${who} said yes and your deadline ${dw}. A short reminder with the upload link helps now.`;
+      out.nextCheck = today;
+    } else {
+      const on = addDays(lc, gap);
+      out.action = { type: 'wait', label: `Wait until ${fmtDay(on)}`, due: false };
+      out.reason = `You wrote ${ago(since)}. A friendly reminder on ${fmtDay(on)} is fine if the letter isn't in.`;
+      out.nextCheck = on;
+    }
+    return done(out);
+  }
+
+  out.action = { type: 'wait', label: 'Nothing to do yet', due: false };
+  if (after.length >= cap) {
+    out.nextCheck = addDays(deadline, AFTER_DEADLINE);
+    out.reason = `${who} said yes and you've sent ${plural(after.length, 'reminder')}, which is plenty. If the letter isn't in by ${fmtDay(deadline)}, follow up the day after.`;
+  } else if (nextWin) {
+    out.nextCheck = addDays(deadline, -nextWin.day);
+    out.reason = after.length
+      ? `${who} said yes and you've reminded them. If the letter isn't in, one short reminder around ${fmtDay(out.nextCheck)} is fine.`
+      : `${who} said yes. One friendly reminder around ${fmtDay(out.nextCheck)} is plenty.`;
+  } else {
+    out.nextCheck = addDays(deadline, AFTER_DEADLINE);
+    out.reason = `${who} said yes and you've reminded them. If the letter isn't in by ${fmtDay(deadline)}, follow up the day after.`;
+  }
+  return done(out);
+}
+
+function finish(out, req, today, score) {
+  if (score !== undefined) {
+    out.score = clamp(Math.round(score), 0, 100);
+    out.level = levelFor(out.score);
+  }
+  out.snoozed = !!(req.snoozedUntil && isValidDate(req.snoozedUntil) && diffDays(req.snoozedUntil, today) > 0);
+  out.snoozedUntil = out.snoozed ? req.snoozedUntil : null;
+  out.dismissed = !!(req.dismissedStatus && req.dismissedStatus === req.status && out.level.key !== 'done');
+  out.quiet = out.snoozed || out.dismissed;
+  // A snooze pushes the next check to the day it ends.
+  if (out.snoozed && out.nextCheck && dayNum(out.nextCheck) < dayNum(req.snoozedUntil)) out.nextCheck = req.snoozedUntil;
+  out.needsYou = out.action.due && !out.quiet && out.level.key !== 'done';
+  return out;
+}
+
+/** Evaluate every request. Groups: needs you, then the rest, then done. Inside a group: higher risk level first,
+ *  then the sooner deadline, then the higher score. Sorting by level before score means a few points of
+ *  difference inside one level never put a later deadline ahead of a sooner one. */
+export function rankAll({ recommenders, applications, requests }, today, prefs) {
+  const recs = new Map(recommenders.map((r) => [r.id, r]));
+  const apps = new Map(applications.map((a) => [a.id, a]));
+  const resps = new Map();
+  const sameApp = (req) => requests.filter((q) => q.applicationId === req.applicationId && recs.has(q.recommenderId));
+  const items = requests
+    .filter((q) => recs.has(q.recommenderId) && apps.has(q.applicationId))
+    .map((req) => {
+      if (!resps.has(req.recommenderId)) resps.set(req.recommenderId, responsiveness(requests, req.recommenderId, today));
+      return evaluate(req, { today, rec: recs.get(req.recommenderId), app: apps.get(req.applicationId), resp: resps.get(req.recommenderId), prefs,
+        replacedBy: req.status === 'declined' ? replacementFor(req, sameApp(req), recommenders, apps.get(req.applicationId)) : null });
+    });
+  const group = (i) => (i.level.key === 'done' ? 2 : i.needsYou ? 0 : 1);
+  const rank = (i) => { const n = LEVELS.indexOf(i.level); return n < 0 ? LEVELS.length : n; };
+  items.sort((a, b) => group(a) - group(b) || rank(a) - rank(b) || a.daysLeft - b.daysLeft || b.score - a.score);
+  return items;
+}
+
+export const nudges = (ranked) => ranked.filter((i) => i.needsYou);
