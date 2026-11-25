@@ -68,3 +68,60 @@ describe('CR-10: a sooner deadline with no yes ranks first', () => {
     { id: 'edi', university: 'University of Edinburgh', program: 'MSc Design Informatics', deadline: d(6), lettersNeeded: 2, portalUrl: '' },
     { id: 'del', university: 'TU Delft', program: 'MSc Interaction Design', deadline: d(19), lettersNeeded: 2, portalUrl: '' },
     { id: 'eth', university: 'ETH Zürich', program: 'PhD Computer Science', deadline: d(41), lettersNeeded: 3, portalUrl: '' },
+  ];
+  const q = (id, recommenderId, applicationId, status, extra = {}) => ({ id, recommenderId, applicationId, status, askedOn: '', repliedOn: '', agreedOn: '', submittedOn: '', followUps: [], history: [], createdOn: d(-21), ...extra });
+  const seed = {
+    recommenders: [khan, { ...okafor, name: 'Daniel Okafor' }, tan, herr],
+    applications: apps,
+    requests: [
+      q('khanTor', 'rk', 'tor', 'asked', { askedOn: d(-9) }),
+      q('okaTor', 'ro', 'tor', 'agreed', { askedOn: d(-14), repliedOn: d(-12), agreedOn: d(-12) }),
+      q('tanTor', 'rt', 'tor', 'reminded', { askedOn: d(-10), followUps: [{ on: d(-2), note: '' }] }),
+      q('okaEdi', 'ro', 'edi', 'asked', { askedOn: d(-5) }),
+      q('tanEdi', 'rt', 'edi', 'submitted', { askedOn: d(-20), repliedOn: d(-18), agreedOn: d(-18), submittedOn: d(-1) }),
+      q('khanDel', 'rk', 'del', 'not_asked'),
+      q('herrDel', 'rh', 'del', 'declined', { askedOn: d(-6), repliedOn: d(-1) }),
+      q('khanEth', 'rk', 'eth', 'not_asked'),
+    ],
+  };
+  test('seed: Okafor/Edinburgh (6 days, no yes) is Urgent and ranks above Khan/Toronto (12 days)', () => {
+    const ranked = rankAll(seed, T);
+    const ids = ranked.map((i) => i.req.id);
+    const edi = find(ranked, 'okaEdi');
+    const tor = find(ranked, 'khanTor');
+    assert.equal(edi.level.key, 'urgent');
+    assert.equal(tor.level.key, 'urgent');
+    assert.ok(ids.indexOf('okaEdi') < ids.indexOf('khanTor'), ids.join(','));
+    assert.equal(tor.reason, "Dr. Khan hasn't replied in 9 days and your deadline is in 12.");
+  });
+  test('same situation, sooner deadline never ranks lower (asked, 1–41 days left)', () => {
+    for (let n = 1; n < 41; n++) {
+      const a = { id: 'x1', university: 'U', program: 'P', deadline: d(n) };
+      const b = { id: 'x2', university: 'U', program: 'P', deadline: d(n + 1) };
+      const ranked = rankAll({ recommenders: [khan], applications: [a, b], requests: [q('near', 'rk', 'x1', 'asked', { askedOn: d(-9) }), q('far', 'rk', 'x2', 'asked', { askedOn: d(-9) })] }, T);
+      assert.equal(ranked[0].req.id, 'near', `n=${n}`);
+      assert.ok(find(ranked, 'near').score >= find(ranked, 'far').score, `n=${n}`);
+    }
+  });
+  test('a week or less left with no yes is Urgent even if you wrote today', () => {
+    for (let n = 0; n <= 7; n++) {
+      const i = evaluate(q('w', 'rk', 'x', 'asked', { askedOn: T }), { today: T, rec: khan, app: { id: 'x', university: 'U', program: 'P', deadline: d(n) } });
+      assert.equal(i.level.key, 'urgent', `n=${n}`);
+    }
+  });
+  test('inside one level, the sooner deadline comes first even with fewer points', () => {
+    // Khan/Toronto scores exactly 70 (the Urgent boundary) and still sorts after the sooner Urgent letter.
+    const ranked = rankAll(seed, T).filter((i) => i.level.key === 'urgent');
+    for (let k = 1; k < ranked.length; k++) assert.ok(ranked[k - 1].daysLeft <= ranked[k].daysLeft);
+  });
+});
+
+// CR-11: the outcome draft has no placeholder to forget.
+describe('CR-11: outcome email is complete', () => {
+  test('no brackets in the outcome draft', async () => {
+    const { buildEmail } = await import('../src/lib/emails.js');
+    const e = buildEmail({ kind: 'outcome', rec: khan, app: delft, req: { status: 'submitted' } });
+    assert.match(e.body, /heard back about my application/);
+    assert.ok(!/[[\]]/.test(e.body + e.subject), e.body);
+  });
+});
