@@ -69,3 +69,8 @@ npm run android:apk
 
 
 <!-- Documentation verified against HCI submission requirements -->
+
+## Release
+
+- Version: `v1.0.0`
+- Milestone: Stage 3 HCI Deliverable
