@@ -43,3 +43,28 @@ function candidates() {
 
 // A trailing slash would escape the closing quote when the command line is built on Windows.
 const jdk = candidates().find(ok)?.replace(/[\\/]+$/, '');
+if (!jdk) {
+  console.error('No JDK 21 found. Install one (for example Microsoft Build of OpenJDK 21) or set LETTERLY_JDK to its folder.');
+  process.exit(1);
+}
+console.log(`Using JDK ${majorOf(jdk)} at ${jdk}`);
+
+if (!existsSync(join(android, 'app', 'google-services.json'))) {
+  console.warn('Warning: android/app/google-services.json is missing. The APK builds, but Google sign-in will not work (see SETUP.md step 4).');
+}
+
+const env = { ...process.env, JAVA_HOME: jdk };
+function run(cmd, args, cwd) {
+  console.log(`\n> ${cmd} ${args.join(' ')}`);
+  // .bat/.cmd files need a shell on Windows; quote anything with spaces.
+  const q = (s) => (/\s/.test(s) ? `"${s}"` : s);
+  const r = spawnSync(win ? [cmd, ...args].map(q).join(' ') : cmd, win ? [] : args, { cwd, env, stdio: 'inherit', shell: win });
+  if (r.status !== 0) { console.error(`\nFailed: ${cmd} (exit ${r.status ?? r.error?.message})`); process.exit(r.status || 1); }
+}
+
+if (!skipWeb) {
+  run('npx', ['vite', 'build'], root);
+  run('npx', ['cap', 'sync', 'android'], root);
+}
+run(win ? '.\\gradlew.bat' : './gradlew', [`-Dorg.gradle.java.home=${jdk}`, 'assembleDebug'], android);
+console.log(`\nAPK: ${join(android, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')}`);
