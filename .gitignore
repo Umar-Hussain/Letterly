@@ -1,6 +1,30 @@
+# Dependencies
 node_modules/
+package-lock.json.bak
+
+# Production builds
 dist/
+build/
 android/app/build/
 android/.gradle/
+.gradle/
+
+# Keystores & sensitive credentials
 *.keystore
-.env*.local
+*.jks
+*.pem
+*.key
+.env
+.env.*
+google-services.json
+**/google-services.json
+serviceAccountKey.json
+*service-account*.json
+
+# Logs
+*.log
+firestore-debug.log
+
+# IDE & OS caches
+.DS_Store
+Thumbs.db
