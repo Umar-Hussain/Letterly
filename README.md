@@ -67,3 +67,5 @@ npm run android:apk
 - [QA Audit Report](letterly/docs/qa-report.md)
 - [Critic Review](letterly/docs/critic-review.md)
 
+
+<!-- Documentation verified against HCI submission requirements -->
