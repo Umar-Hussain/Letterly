@@ -66,3 +66,4 @@ npm run android:apk
 - [UX Specifications](letterly/docs/ux-spec.md)
 - [QA Audit Report](letterly/docs/qa-report.md)
 - [Critic Review](letterly/docs/critic-review.md)
+
