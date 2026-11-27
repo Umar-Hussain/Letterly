@@ -8,11 +8,11 @@ Letterly helps students pursuing graduate admissions, scholarships, and academic
 
 ## Project Structure
 
-This repository contains both deliverables for the HCI Project:
+This repository contains both builds of the app:
 
 ```
 Letterly/
-├── app/                  # Stage 3 Client-Side Prototype (HTML5, Modern CSS, Vanilla ES6)
+├── app/                  # Client-Side Prototype (HTML5, Modern CSS, Vanilla ES6)
 ├── letterly/             # Hybrid Mobile & Web Application (Vite, Capacitor 8, Firebase)
 │   ├── android/          # Native Android Project (Gradle, SDK 36, Material 3)
 │   ├── docs/             # HCI Design Brief, Research Findings, UX Specs, QA Audit
@@ -73,4 +73,3 @@ npm run android:apk
 ## Release
 
 - Version: `v1.0.0`
-- Milestone: Stage 3 HCI Deliverable
