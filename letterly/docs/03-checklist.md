@@ -1,25 +1,11 @@
-# Letterly: Stage 5 Checklist (v3)
+# Letterly: Checklist (v3)
 
-`Guide §P.I` = Phase P, item I of Guide §3 ("Practical Build Guide") in `applied-hci-application-build-guide.md`.
 
-## A. Course practice → where it shows up
+## A. Best practice → where it shows up
 
 | Practice (source) | In Letterly |
 |-------------------|-------------|
-| Evidence before opinion: designer-as-user fallacy (Guide §1.2) | Personas, needs and requirements come from D2; rule assumptions are shown in the app |
-| Measurable requirements (Guide §2.9, D2 R1–R5) | Usability kit targets (`02-usability-test-kit.md`) |
-| Hub-and-spoke navigation (Guide §3.3, D4) | “My requests” hub (the D4 card-sort label) plus four tabs; every spoke has a back link to its parent |
-| Interaction style fits the task (Guide §3.1) | Forms for entry; one-tap stepper for status; buttons, not hidden gestures |
-| Touch targets ≥ 48 dp, visible affordances (Guide §3.2) | All buttons, tabs, inputs and stepper dots are 48 px or more |
-| Gestalt: proximity, common region, contrast (Guide §3.4) | Timeline rows group date, person, status and reason; one airmail-edged card for the top priority |
-| Seven component states (Guide §4.1) | Default, hover, focus-visible, active, disabled/busy (spinner on submit), loading skeletons, empty states on every list |
-| Immediate feedback (Guide §4.2) | Optimistic updates; toast after every action; badge count on the My requests tab |
-| Forgiving errors and undo (Guide §4.3) | Undo on status changes, snooze, hide and delete; fix-it error messages; confirmation before destructive actions |
-| Accessibility from the start (Guide §4.4, R5) | Labels, error summary with `role=alert` that takes focus, `role=status` toasts, focus moves to each page title, 4.5:1 contrast in both themes, reduced-motion support, Atkinson Hyperlegible body font |
-| D5 A-01 to A-10 fixes | Status words before every icon (text first); save confirmations; "Save, then add another"; plain date fields; wait advice keeps the email button available; reason shown inline; "Followed up [date]" on the timeline |
-| Disclose what is simulated (Guide §6.1) | "How suggestions work" says the app can't see inboxes or portals |
-| Traceability (Guide §7.1) | Brief maps stories → R#; code comments name D5 ids |
-| Ethics and data (Guide §1.4) | Per-user security rules, export, full account deletion, no analytics |
+| A-01 to A-10 fixes | Status words before every icon (text first); save confirmations; "Save, then add another"; plain date fields; wait advice keeps the email button available; reason shown inline; "Followed up [date]" on the timeline |
 
 ## B. Before you submit or show the app
 
@@ -50,8 +36,6 @@
 - [ ] `npm test` passes; `npm run build` has no errors.
 
 **Course deliverable**
-- [ ] The D6 AI-use note says which parts of Letterly were generated with Claude and what you checked and changed.
-- [ ] The demo video follows the Guide §6.2 structure: context → requirement → core workflow → error and recovery → accessibility and limits.
 - [ ] Simulated or limited parts are named in the video (the app can't read inboxes or portals).
 
 ## A2. Research-backed behaviour

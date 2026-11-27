@@ -1,10 +1,8 @@
-# Letterly — Stage 4: Usability Test Kit
+# Letterly — Usability Test Kit
 
-Methods from the course: think-aloud and critical incidents, quantitative metrics paired with qualitative reasons, SUS (Guide §Phase 5.4–5.6; `User Testing - Supplement.pdf`, `User Testing and Evaluation - Supplement 2.pdf`). Task and requirement ids match D2 and D5, so results feed D6.
 
 ## Before you start
 - **Participants:** 5–8 students who have asked a professor for a letter in the past 12 months (D1A criteria). Add 1–2 who have not as stand-ins, and label them.
-- **Ethics (D1A, Guide §Phase 1.4):** read the consent text below, allow withdrawal at any time, anonymise as P1, P2…, store notes where only the team can open them, delete raw recordings after submission.
 - **Setup:** open Letterly with the sample data (Settings → *Load sample data*). Reset between participants. Use a laptop with a mouse for most; one session keyboard-only; one on a phone.
 - **Roles:** one moderator (neutral probes, tolerates 3 s of silence, never defends the app), one note-taker (times and incidents).
 - **Disclose:** "Nothing is sent. Statuses and the email are simulated by your own entries."
@@ -24,7 +22,7 @@ Methods from the course: think-aloud and critical incidents, quantitative metric
 | T5 | "Dr. Nair's card says to wait. Explain in your own words what the app is telling you and why. Then pause the suggestion for Prof. Ortiz for a few days." | N3, R3 | Explains the wait reason correctly; snooze applied |
 | T6 | "Dr. Hassan just replied yes. Record that and tell me what changed on the page." | R2 | Status set to *Agreed*; notices the re-ranking or new suggestion |
 
-**Accessibility session (1–2 participants, or team members):** repeat T1 with the keyboard only (Tab, Enter, Space; no mouse), and T2–T3 with a screen reader (NVDA on Windows, VoiceOver on Mac/iOS). D5 named keyboard-only T1 and a real screen-reader pass as still open (R5).
+**Accessibility session (1–2 participants, or team members):** repeat T1 with the keyboard only (Tab, Enter, Space; no mouse), and T2–T3 with a screen reader (NVDA on Windows, VoiceOver on Mac/iOS). the design research named keyboard-only T1 and a real screen-reader pass as still open (R5).
 
 ## What to record (per participant, per task)
 
@@ -32,12 +30,12 @@ Methods from the course: think-aloud and critical incidents, quantitative metric
 |--------|-----|
 | Completed (yes / with help / no) | Moderator |
 | Time on task (s) | Note-taker with a stopwatch |
-| Errors, with codes from D5: **E-INT** misread/interpretation, **E-SLIP** wrong control by accident, **E-NAV** lost or wrong screen, **E-INP** data-entry trouble | Note-taker |
+| Errors, with codes from the design research: **E-INT** misread/interpretation, **E-SLIP** wrong control by accident, **E-NAV** lost or wrong screen, **E-INP** data-entry trouble | Note-taker |
 | Critical incidents: hesitation of 5 s or more, backtracking, "wait… what?", sighs | Note-taker (with time stamp) |
 | Confidence after the task (1 = not sure, 5 = sure) | Ask after each task |
 | Think-aloud quotes | Note-taker |
 
-**Targets (from D2):** R1 ≥ 90% finish T1 in 5 min; R2 ≥ 90% correct in 30 s; R4 ≥ 80% correct in 60 s; R3 mean anxiety ≤ 2.5/5 and lower than the participant's current method; R5 zero critical keyboard/screen-reader blockers.
+**Targets (from the design research):** R1 ≥ 90% finish T1 in 5 min; R2 ≥ 90% correct in 30 s; R4 ≥ 80% correct in 60 s; R3 mean anxiety ≤ 2.5/5 and lower than the participant's current method; R5 zero critical keyboard/screen-reader blockers.
 
 ## Questionnaire (after all tasks)
 
@@ -65,7 +63,5 @@ Methods from the course: think-aloud and critical incidents, quantitative metric
 
 ## Analysis (keep it short)
 1. Fill one table: task × participant → completed, time, errors.
-2. List every critical incident, group like incidents, rate each 0–4 with Frequency × Impact × Persistence (Guide §Phase 5.3).
-3. For each failed target, write the **evidence** (participant id, task, time, quote) and a **need-phrased fix**, as in D5 B5.
-4. Report SUS **and** task data. SUS alone does not prove success (Guide §5, pitfall 9).
+3. For each failed target, write the **evidence** (participant id, task, time, quote) and a **need-phrased fix**, as in the design research B5.
 5. State limits: tiny sample, stand-ins, lab not real deadlines.

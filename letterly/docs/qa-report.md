@@ -24,7 +24,7 @@ The shared demo account was not changed. It was already empty when testing start
 | 2 | minor |
 | 1 | cosmetic |
 
-The score uses F/I/P (frequency, impact, persistence) as in D5. Every defect below was reproduced in the running app, or checked against the code where it says "code-verified".
+The score uses F/I/P (frequency, impact, persistence) as in the design research. Every defect below was reproduced in the running app, or checked against the code where it says "code-verified".
 
 ## 1. Summary
 
