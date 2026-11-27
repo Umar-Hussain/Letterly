@@ -1,8 +1,8 @@
 # Letterly: UX/UI Specification (v1)
 
-Written 2026-11-26 by the UX/UI design agent for the builders. Inputs: `docs/design-rules.md` (binding; cited as **rule N** or by deliverable section), `docs/research-findings.md` (cited as **[x.y]**), `docs/01-design-brief.md` (cited as **Brief §N**), and the current build (`src/styles/*`, `src/ui/**`, `src/main.js`, `src/lib/engine.js`), which I read and also used in the running app (desktop and 375 px phone width).
+Written 2026-11-26 by the UX/UI design agent for the builders. Inputs: `docs/research-findings.md` (cited as **[x.y]**), `docs/01-design-brief.md` (cited as **Brief §N**), and the current build (`src/styles/*`, `src/ui/**`, `src/main.js`, `src/lib/engine.js`), which I read and also used in the running app (desktop and 375 px phone width).
 
-Rules for this document: when a deliverable decision conflicts with a Brief choice, the deliverable wins, because the Brief marks its own extras as "assumption" and team preference is N=1 (rule 2). Every change says why. Nothing here is a code edit; section 7 is the work list.
+Rules for this document: when a research finding conflicts with a Brief choice, the finding wins, because the Brief marks its own extras as "assumption" and team preference is N=1 (rule 2). Every change says why. Nothing here is a code edit; section 7 is the work list.
 
 ---
 
@@ -84,7 +84,7 @@ This maps onto the design research's L1/L2/L3 levels (28/18/16, the design resea
 Rules:
 - The "Letter in" stamp is the only flourish.
 - `prefers-reduced-motion` reduces every animation to 1 ms. The stamp is then shown without scaling, and the toast still announces the moment.
-- Motion is not covered by the course (C11), so this section is **assumption**.
+- Motion is not covered by the research, so this section is **assumption**.
 
 ### 2.7 Components (the the design research §B2 set, as built)
 

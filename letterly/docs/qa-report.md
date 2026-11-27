@@ -15,9 +15,9 @@ The shared demo account was not changed. It was already empty when testing start
 - Ran `npm test`, `npm run test:rules` and `npx vite build`.
 - Reviewed the code in `src/`.
 
-**How severity is rated:** Each defect gets the course's 0–4 scale (rule 37), mapped to a word as follows:
+**How severity is rated:** Each defect gets a 0–4 severity scale, mapped to a word as follows:
 
-| Course score | Word |
+| Score | Word |
 |---|---|
 | 4 | blocker |
 | 3 | major |
