@@ -2,13 +2,12 @@
 
 Written 2026-11-26 by the UX/UI design agent for the builders. Inputs: `docs/design-rules.md` (binding; cited as **rule N** or by deliverable section), `docs/research-findings.md` (cited as **[x.y]**), `docs/01-design-brief.md` (cited as **Brief §N**), and the current build (`src/styles/*`, `src/ui/**`, `src/main.js`, `src/lib/engine.js`), which I read and also used in the running app (desktop and 375 px phone width).
 
-Rules for this document: when a deliverable decision conflicts with a Brief choice, the deliverable wins, because the Brief marks its own extras as "outside course material" and team preference is N=1 (rule 2). Every change says why. Nothing here is a code edit; section 7 is the work list.
+Rules for this document: when a deliverable decision conflicts with a Brief choice, the deliverable wins, because the Brief marks its own extras as "assumption" and team preference is N=1 (rule 2). Every change says why. Nothing here is a code edit; section 7 is the work list.
 
 ---
 
 ## 1. Visual direction
 
-**"Quiet desk, loud deadline": calm paper surfaces and one ink-teal accent, with strong colour and the airmail stripe kept for the one request that is most at risk.** Course basis: Gestalt common region, proximity, similarity and alignment structure the screen (rule 18; Guide > `CS3014-Lecture-Prototype.pptx`, Slides 16, 18), and the hub is ordered by visual hierarchy with the most-at-risk card carrying the heaviest weight (rule 19; D4 §A2). It serves N1/N3: lower the social anxiety of following up and replace gut feeling with a visible, explained signal (D2 §1.1–1.2).
 
 ---
 
@@ -58,11 +57,11 @@ Status and risk colours are always paired with a word and a symbol (rule 20). Th
 | `--fs-2xl` | 34 px | Desktop h1 |
 | `--lh` | 1.55 body, 1.15 headings | |
 
-This maps onto D4's L1/L2/L3 levels (28/18/16, D4 §B2), one step larger, which keeps the three-level hierarchy and helps readability.
+This maps onto the design research's L1/L2/L3 levels (28/18/16, the design research §B2), one step larger, which keeps the three-level hierarchy and helps readability.
 
 ### 2.3 Spacing
 
-4-point scale `--s1`…`--s8` = 4, 8, 12, 16, 24, 32, 48, 64 px. This is a superset of D4's 4/8/16/24/32 (D4 §B2). Off-scale literals in `app.css` (6px, 10px, 76px, 3px…) are to be replaced (C-18).
+4-point scale `--s1`…`--s8` = 4, 8, 12, 16, 24, 32, 48, 64 px. This is a superset of the design research's 4/8/16/24/32 (the design research §B2). Off-scale literals in `app.css` (6px, 10px, 76px, 3px…) are to be replaced (C-18).
 
 ### 2.4 Radius
 
@@ -85,9 +84,9 @@ This maps onto D4's L1/L2/L3 levels (28/18/16, D4 §B2), one step larger, which 
 Rules:
 - The "Letter in" stamp is the only flourish.
 - `prefers-reduced-motion` reduces every animation to 1 ms. The stamp is then shown without scaling, and the toast still announces the moment.
-- Motion is not covered by the course (C11), so this section is **outside course material**.
+- Motion is not covered by the course (C11), so this section is **assumption**.
 
-### 2.7 Components (the D4 §B2 set, as built)
+### 2.7 Components (the the design research §B2 set, as built)
 
 - Buttons: primary, secondary, quiet, danger, Google.
 - Status chip and risk chip.
@@ -122,7 +121,7 @@ Every component covers the 8 states: Default, Focus, Hover, Active, Disabled, Lo
 | S3 | `#/reset` | Reset your password, then "Check your inbox" | — | Logged-out only. Never reveals whether an account exists |
 | H | `#/` | **My requests** (hub) | My requests | Renamed from "Today"; see 3.3 |
 | S4 | `#/letter/:id` | Recommender name (request detail) | My requests | |
-| S5 | `#/letter/new`, `#/letter/:id/edit` | Add a request / Edit request | My requests | Same form for add and edit (D4 §A1 "kept on purpose") |
+| S5 | `#/letter/new`, `#/letter/:id/edit` | Add a request / Edit request | My requests | Same form for add and edit (the design research §A1 "kept on purpose") |
 | S6 | `#/letter/:id/draft` | Write to {name} | My requests | Only reachable from one request (rule 10) |
 | S7 | `#/people` | Recommenders | Recommenders | |
 | S8 | `#/people/:id` | Recommender name | Recommenders | |
@@ -179,18 +178,18 @@ Route URLs (`#/letter/…`) stay as they are. Only the visible labels change.
 
 **Decision: rename the hub to "My requests"** (tab, h1, page title and every back link). "Today" is not kept.
 
-- **Evidence beats preference.** "My requests" is the hub label that came out of D4's open card sort (6 sorts; D4 §A1, B8). D4 also recorded that the screen-based draft labels scored only 24–42% agreement (rule 9). "Today" is a Brief v2 invention with no participant evidence, which makes it team preference, N=1 (rule 2).
+- **Evidence beats preference.** "My requests" is the hub label that came out of the design research's open card sort (6 sorts; the design research §A1, B8). the design research also recorded that the screen-based draft labels scored only 24–42% agreement (rule 9). "Today" is a Brief v2 invention with no participant evidence, which makes it team preference, N=1 (rule 2).
 - **It describes the content.** The hub lists every request, including ones due in January and ones already submitted. "Today" promises a daily to-do list and contradicts that content, and also the "Further out" and "Submitted" groups.
 - **It fixes the back link.** Rule 11 asks for "Back to My requests" instead of a bare "Back". The current back link reads just "Today".
 - **Urgency is kept.** The time-of-day greeting and the "{n} need you today" count stay in the lede.
 
-**Term consistency that follows from this.** The tracked thing is a **request**: one recommender writing for one program. This follows D4's "Add a request" and "Request detail". The word **letter** is kept only for the document itself: "Letter in", "letter deadline", "2 of 3 letters in". The email that asks for a letter becomes the "request email", so it no longer collides with "request".
+**Term consistency that follows from this.** The tracked thing is a **request**: one recommender writing for one program. This follows the design research's "Add a request" and "Request detail". The word **letter** is kept only for the document itself: "Letter in", "letter deadline", "2 of 3 letters in". The email that asks for a letter becomes the "request email", so it no longer collides with "request".
 
 ---
 
 ## 4. Dashboard concept (My requests)
 
-Order follows rule 19 and D4 §A2: overall progress first, then "what needs me first", then everything else.
+Order follows rule 19 and the design research §A2: overall progress first, then "what needs me first", then everything else.
 
 1. **Header.**
    - h1 "My requests". It receives focus on route change.
@@ -223,7 +222,7 @@ Order follows rule 19 and D4 §A2: overall progress first, then "what needs me f
    - Closing button: "Add a request".
 5. **Badge** on the My requests tab: the needs-you count, with the accessible label "4 requests need you".
 
-Why this is not a generic dashboard: there is no grid of identical cards, no KPI tiles and no hero gradient. The calendar axis (runway + dated timeline) matches how students already think about deadlines (Persona A/B rank by deadline, D2 §1.3), and only one element on the screen shouts.
+Why this is not a generic dashboard: there is no grid of identical cards, no KPI tiles and no hero gradient. The calendar axis (runway + dated timeline) matches how students already think about deadlines (Persona A/B rank by deadline, the design research), and only one element on the screen shouts.
 
 ---
 
@@ -254,7 +253,7 @@ Why this is not a generic dashboard: there is no grid of identical cards, no KPI
 
 ## 6. Microcopy sheet (final wording)
 
-Voice: warm, short, active, second person, no blame, and no exclamation marks except the stamp. Button labels say what happens next (rule 16; D5 A-03). Rows marked **(changed)** differ from the current build.
+Voice: warm, short, active, second person, no blame, and no exclamation marks except the stamp. Button labels say what happens next (rule 16; A-03). Rows marked **(changed)** differ from the current build.
 
 ### 6.1 Navigation and headings
 
@@ -284,7 +283,7 @@ Voice: warm, short, active, second person, no blame, and no exclamation marks ex
 | H | {primary action} · Remind me in 2 days · **Why this one?** (new) · **Add a request** (changed) · switch "Only what needs me" |
 | Primary actions | Ask → **Write the request email** (changed) · Follow up / backup → Write a follow-up · Agreed → Write a reminder · Declined → Ask someone else · Other → **Open request** (changed) |
 | S4 | Write a thank-you · Write an email anyway · Show this suggestion again · Not now: Tomorrow / In 3 days / Next week / Hide this suggestion · stepper steps (status labels) · They can't write it / Marked as "can't write" · Open the application portal · **Edit request** (changed) · **Delete request** (changed) |
-| S5 | **Save and finish** (changed, was "Save letter"; D5 B5 #4) · **Save, then add another** (changed, was "Save and add another") · Save changes · Cancel · Today (fills the date) · select options "+ Someone new", "+ A new program" |
+| S5 | **Save and finish** (changed, was "Save letter"; the design research B5 #4) · **Save, then add another** (changed, was "Save and add another") · Save changes · Cancel · Today (fills the date) · select options "+ Someone new", "+ A new program" |
 | S6 | Copy email · Open in mail app · **I sent it, log it** (changed, was "Yes, I sent it") |
 | S7–S11 | Add someone · Add your first recommender · Save recommender · Save changes · **Add a request for {first name}** (changed) · Edit details · Remove {first name} · Add a program · Add your first program · Save program · Delete program · "{n} more to ask" |
 | S12 | Save name · Save reminders · Allow notifications · Match device / Light / Dark · Download my data · How suggestions work · Sign out · Delete my account |
@@ -297,7 +296,7 @@ Voice: warm, short, active, second person, no blame, and no exclamation marks ex
 | Item | Copy |
 |---|---|
 | Status (chip text, then icon) | Not asked yet · Asked, waiting · **Followed up, waiting** (changed from "Reminded", which was ambiguous; B11 #1) · Said yes · Submitted · Can't write |
-| Risk (chip text, then icon; hidden prefix **"Risk:"**, changed from "Priority:") | **Urgent ▲ · High risk ◆ · Medium risk ◇ · Low risk ○** (changed from Urgent / Soon / Keep an eye / Relaxed to the D4 labels; D4 §A1 lists "Medium risk") |
+| Risk (chip text, then icon; hidden prefix **"Risk:"**, changed from "Priority:") | **Urgent ▲ · High risk ◆ · Medium risk ◇ · Low risk ○** (changed from Urgent / Soon / Keep an eye / Relaxed to the the design research labels; the design research §A1 lists "Medium risk") |
 | Deadline words | "is in {n}" (kept: brief wording, agent-log #19) · is tomorrow · is today · passed {n} days ago |
 | Reasons (engine) | Keep the current sentences, with these edits: "Ask someone else" reason → "{who} can't write this one, and your deadline is in {n}." (drop the repeated "Time to ask someone else.") · wait reason → "You wrote {n} days ago, so give {who} a little space." (drop the repeated date, which already appears in the bold "Wait until …" label) · submitted → "Submitted on {date}. A short thank-you goes a long way, and they'll love hearing how it turns out." ([2.17]) |
 | Source line under "Where it stands" | **"Updated by you on {date}. Letterly can't see portals, so check there to be sure it arrived."** (new; [1.4], [1.8]) |
@@ -381,14 +380,14 @@ P1 = blocks a binding rule or brief requirement; P2 = clear rule or finding; P3 
 
 | # | Pri | File(s) | Exact change | Reason |
 |---|---|---|---|---|
-| C-01 | P1 | `src/main.js` (TABS, `updateBadge`), `src/ui/views/today.js` (h1, `title`, summary), `letter.js`, `draft.js`, `states.js`, `account.js` (`permNote`), `services/reminders.js` | Rename the hub "Today" to **"My requests"**: tab label, h1 `#page-title`, document title, badge aria-label "{n} requests need you". Move the greeting into the lede. Every back link reads "Back to My requests". Replace user-facing "Today" in the copy | Rule 8, 9, 11; D4 §A1 card sort; decision 3.3 |
-| C-02 | P1 | `src/ui/components.js` `statusChip`, `riskChip`; `app.css .chip` | Put the text first and the icon second: `<span class="chip">` → sr prefix, label, then `icon()`. Icon 14 px; padding `3px 8px 3px 10px` → on-scale `var(--s1) var(--s2) var(--s1) var(--s3)`. Change the risk sr prefix to **"Risk: "** | Rule 21 (D5 B5 #1), rule 32 |
-| C-03 | P1 | `src/ui/views/letter.js` (form buttons) | "Save letter" → **"Save and finish"**; "Save and add another" → **"Save, then add another"**. Keep the styles | Rule 16; D5 A-03 sev 3, B5 #4 |
-| C-04 | P1 | `src/ui/views/today.js` (`next-up`), `app.css .next-label` | "Start here" → h2 **"Most at risk"** in the display font, `--fs-lg`, colour `--ink`, followed by the risk chip. Add the link **"Why this one?"** → `#/letter/{id}?why` (or open `#why`). Add "Followed up {date}" when present | Rule 19, 28; D5 B5 #2, #5; A-06, A-10 |
-| C-05 | P1 | `src/lib/engine.js` `STATUS`, `LEVELS`; `account.js` howView | Status "Reminded" → **"Followed up, waiting"**. Levels → **Urgent / High risk / Medium risk / Low risk** | D4 §A1 labels; D5 B5 #1 (R2 misreads) |
-| C-06 | P1 | `today.js` header | Add the overall-progress line "{a} of {b} letters in · next deadline {date}" + a `--done` meter above the most-at-risk card | Rule 19 ("overall progress first"); D4 §A2 |
+| C-01 | P1 | `src/main.js` (TABS, `updateBadge`), `src/ui/views/today.js` (h1, `title`, summary), `letter.js`, `draft.js`, `states.js`, `account.js` (`permNote`), `services/reminders.js` | Rename the hub "Today" to **"My requests"**: tab label, h1 `#page-title`, document title, badge aria-label "{n} requests need you". Move the greeting into the lede. Every back link reads "Back to My requests". Replace user-facing "Today" in the copy | Rule 8, 9, 11; the design research §A1 card sort; decision 3.3 |
+| C-02 | P1 | `src/ui/components.js` `statusChip`, `riskChip`; `app.css .chip` | Put the text first and the icon second: `<span class="chip">` → sr prefix, label, then `icon()`. Icon 14 px; padding `3px 8px 3px 10px` → on-scale `var(--s1) var(--s2) var(--s1) var(--s3)`. Change the risk sr prefix to **"Risk: "** | Rule 21 (the design research B5 #1), rule 32 |
+| C-03 | P1 | `src/ui/views/letter.js` (form buttons) | "Save letter" → **"Save and finish"**; "Save and add another" → **"Save, then add another"**. Keep the styles | Rule 16; A-03 sev 3, B5 #4 |
+| C-04 | P1 | `src/ui/views/today.js` (`next-up`), `app.css .next-label` | "Start here" → h2 **"Most at risk"** in the display font, `--fs-lg`, colour `--ink`, followed by the risk chip. Add the link **"Why this one?"** → `#/letter/{id}?why` (or open `#why`). Add "Followed up {date}" when present | Rule 19, 28; the design research B5 #2, #5; A-06, A-10 |
+| C-05 | P1 | `src/lib/engine.js` `STATUS`, `LEVELS`; `account.js` howView | Status "Reminded" → **"Followed up, waiting"**. Levels → **Urgent / High risk / Medium risk / Low risk** | the design research §A1 labels; the design research B5 #1 (R2 misreads) |
+| C-06 | P1 | `today.js` header | Add the overall-progress line "{a} of {b} letters in · next deadline {date}" + a `--done` meter above the most-at-risk card | Rule 19 ("overall progress first"); the design research §A2 |
 | C-07 | P1 | `src/main.js` `route()` | When signed out on an app route, store the hash (sessionStorage, in try/catch) and restore it after `watchAuth` signs in. Without this, notification taps while signed out lose their target | Brief A2 / scenario 2; protected-route flow 3.2 |
-| C-08 | P2 | `main.js` `delete-letter` | Ask first with `confirmDialog({ title: 'Delete this request?', message: 'Its history and follow-ups go too. You can undo straight after.', confirm: 'Delete request', cancel: 'Keep it', danger: true })`, then keep the undo toast | Rule 25; D4 §B3 "Remove a request". Person and program already ask |
+| C-08 | P2 | `main.js` `delete-letter` | Ask first with `confirmDialog({ title: 'Delete this request?', message: 'Its history and follow-ups go too. You can undo straight after.', confirm: 'Delete request', cancel: 'Keep it', danger: true })`, then keep the undo toast | Rule 25; the design research §B3 "Remove a request". Person and program already ask |
 | C-09 | P2 | `today.js` `runway()`, `app.css` @560px | At ≤ 560 px, labels are hidden, so marks carry shape + colour only. Render a `<ul class="runway-legend">` under the track: icon + "{d Mon} · {uni}" per mark. Remove `display:none` reliance | Rule 20 (never colour alone); brief "polished on phone" |
 | C-10 | P2 | `app.css` `.toast-btn` (40 px), `.segmented button` (42 px) | `min-height`/`min-width: var(--touch)` | Rule 14, C2 (48 dp) |
 | C-11 | P2 | `letter.js` letterView "Where it stands" | Add the source line "Updated by you on {last history date}. Letterly can't see portals, so check there to be sure it arrived." | Rule 27 (disclose what the system does not know; there is no simulated portal, so none is shown); [1.4], [1.8] |
@@ -416,7 +415,7 @@ P1 = blocks a binding rule or brief requirement; P2 = clear rule or finding; P3 
 - No generic footer.
 - No simulated feature is presented as real.
 
-**Deliberate deviation:** D4's hub had a "Check for updates" control backed by a Wizard-of-Oz portal feed. Letterly has no portal feed (C10, open risk R2), so it is left out rather than faked. C-11 tells the student this honestly (rule 27).
+**Deliberate deviation:** the design research's hub had a "Check for updates" control backed by a Wizard-of-Oz portal feed. Letterly has no portal feed (C10, open risk R2), so it is left out rather than faked. C-11 tells the student this honestly (rule 27).
 
 **For the logic owner (not UI, flagged only):**
 - `MAX_FOLLOWUPS = 3` exceeds the research cap of two reminders ([2.6] "never more than two"; [2.5] one). Consider 2.

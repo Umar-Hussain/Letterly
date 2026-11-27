@@ -3,7 +3,7 @@
 Keep track of every recommendation letter and get a clear, kind answer to "should I follow up?".
 Android app (APK) and responsive web app. Accounts and data are handled by Firebase.
 
-## Run instructions (Stage 3)
+## Run instructions ()
 
 ### What you need
 - Node.js 20 or newer (`node -v`)

@@ -1,11 +1,10 @@
-# Letterly: Stage 4 Usability Test Kit (v3)
+# Letterly: Usability Test Kit (v3)
 
-**Methods** (course: Guide §5.4–5.6; `User Testing - Supplement.pdf`; `User Testing and Evaluation - Supplement 2.pdf`):
 - Think-aloud, with critical incidents.
 - Task metrics, each paired with its reason.
 - SUS.
 
-Every task maps to a D2 requirement (R1–R5), so the results feed straight into D6. Task wording is goal-based and never names a button, screen or label (rule 40).
+Every task maps to a the design research requirement (R1–R5), so the results feed straight into the design research. Task wording is goal-based and never names a button, screen or label (rule 40).
 
 ## Set-up
 
@@ -26,7 +25,6 @@ Every task maps to a D2 requirement (R1–R5), so the results feed straight into
 - **Moderator:** gives neutral prompts, waits through 3 seconds of silence, and never defends the app.
 - **Note-taker:** records times, errors and incidents.
 
-**Consent** (D1A §3.1; Guide `CS3014_Week4_Lecture2.pptx`, Slides 48–49). Read it aloud and record a yes:
 
 > "We're testing Letterly, not you. Taking part is voluntary, and you can stop at any time without giving a reason and without any penalty. We'll note what you do and say, and with your OK record the audio. We'll call you P<n>, never use your name, transcribe the audio within 48 hours and then delete it, and delete all notes at the end of the semester. Nothing is sent to any real professor. Is it OK to start?"
 
@@ -62,7 +60,7 @@ Run the tasks in order, T1 to T6. Reset the seeded account between participants.
 
 - **Completed:** yes, with help, or no.
 - **Time on task** in seconds, starting when the reading ends.
-- **Errors**, using the D5 codes:
+- **Errors**, using the the design research codes:
 
   | Code | Meaning | Example |
   |---|---|---|
@@ -75,7 +73,7 @@ Run the tasks in order, T1 to T6. Reset the seeded account between participants.
 - **Confidence after the task**, from 1 to 5.
 - **Quotes**, verbatim.
 
-**Targets (D2)**
+**Targets (from the design research)**
 
 | Req | Target |
 |---|---|
@@ -115,7 +113,7 @@ Run the tasks in order, T1 to T6. Reset the seeded account between participants.
 ## Analysis
 
 1. Build a task × participant table with completion, time and error codes.
-2. Group the critical incidents, and rate each one 0–4 as frequency + impact + persistence (D5 §A1; Guide `Heuristic Evaluation.pptx`, Slide 6).
+2. Group the critical incidents, and rate each one 0–4 as frequency + impact + persistence (the design research §A1; Guide `Heuristic Evaluation.pptx`, Slide 6).
 3. Check each finding against the build before rating it (rule 38). Cross-check against `docs/qa-report.md`. For example, QA-03 or QA-04 may explain T4 confusion.
-4. For each missed target, give the evidence (participant, task, time, quote) and a fix phrased as a need, as in D5 B5.
+4. For each missed target, give the evidence (participant, task, time, quote) and a fix phrased as a need, as in the design research B5.
 5. Report SUS and the task data together. Perceived usability alone is not proof (rule 42).

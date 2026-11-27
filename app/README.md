@@ -3,7 +3,7 @@
 A student-side app that tracks recommendation-letter requests and tells you **when to follow up, and why**.
 Plain HTML, CSS and JavaScript. No install, no server, no account. Your data stays in your browser.
 
-## Run it (Stage 3)
+## Run it ()
 
 You need a recent Chrome, Edge, Firefox or Safari. Node is only needed for the optional tests.
 
@@ -54,6 +54,6 @@ app/
 ```
 
 ## Notes
-- Letterly cannot see your inbox or any application portal. Statuses are what you enter (this is disclosed in the footer, like the Wizard-of-Oz note in D4).
+- Letterly cannot see your inbox or any application portal. Statuses are what you enter (this is disclosed in the footer, like the Wizard-of-Oz note in the design research).
 - Browser notifications only appear while Letterly is open in a tab. They are off until you allow them.
 - The day values and weights in the priority rules are our **assumptions**, listed on the *How priority is worked out* page.
