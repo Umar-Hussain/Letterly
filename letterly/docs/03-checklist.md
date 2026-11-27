@@ -35,7 +35,7 @@
 - [ ] Your name in Account is correct (it signs every draft).
 - [ ] `npm test` passes; `npm run build` has no errors.
 
-**Course deliverable**
+**Demo**
 - [ ] Simulated or limited parts are named in the video (the app can't read inboxes or portals).
 
 ## A2. Research-backed behaviour
