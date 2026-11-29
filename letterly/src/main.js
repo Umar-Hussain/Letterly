@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import './styles/app.css';
 import './styles/dashboard.css';
 import './styles/settings.css';
+import './styles/tour.css';
 
 import { App } from '@capacitor/app';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
@@ -26,6 +27,7 @@ import { draftView } from './ui/views/draft.js';
 import { peopleView, personView, personFormView, programsView, programFormView } from './ui/views/people.js';
 import { accountView, howView } from './ui/views/account.js';
 import { loadingView, errorView, notFound, notConfiguredView } from './ui/views/states.js';
+import { startTour, tourSeen, markTourSeen, tourActive, endTour } from './ui/tour.js';
 
 const root = document.getElementById('root');
 let user;               // undefined = still checking, null = signed out
@@ -130,7 +132,7 @@ window.addEventListener('hashchange', () => route('title'));
 
 /* ---------- Painting ---------- */
 function paintSplash() {
-  root.innerHTML = `<div class="splash" role="status"><p class="wordmark big"><span class="wordmark-dot" aria-hidden="true"></span>Letterly</p><span class="sr-only">Opening Letterly…</span><span class="spinner lg" aria-hidden="true"></span></div>`;
+  root.innerHTML = `<div class="splash" role="status"><p class="wordmark big">${C.brandMark()}Letterly</p><span class="sr-only">Opening Letterly…</span><span class="spinner lg" aria-hidden="true"></span></div>`;
 }
 
 function paintBare(v) {
@@ -156,7 +158,7 @@ function ensureShell() {
   root.innerHTML = `<div class="app">
     <a class="skip" href="#main" data-action="skip">Skip to content</a>
     <header class="topbar"><div class="topbar-in">
-      <a class="wordmark" href="#/"><span class="wordmark-dot" aria-hidden="true"></span>Letterly</a>
+      <a class="wordmark" href="#/">${C.brandMark()}Letterly</a>
       <nav class="tabs" aria-label="Main">${TABS.map(([k, href, ic, label]) =>
         `<a href="${href}" data-tab="${k}">${C.icon(ic)}<span>${label}</span>${k === 'today' ? '<span class="badge" hidden></span>' : ''}</a>`).join('')}</nav>
     </div></header>
@@ -212,6 +214,28 @@ function paintApp(view, focus) {
   afterPaint();
   if (keepScroll) window.scrollTo(0, y);
   focusAfterPaint(focus || restore);
+  window.dispatchEvent(new Event('letterly:painted')); // lets an open tour re-place itself
+  maybeAutoTour(view);
+}
+
+/* ---------- Guided tour: once for each new account, replayable from Account ---------- */
+let tourTimer = null;
+function beginTour() {
+  if (!user || tourActive()) return;
+  markTourSeen(user.uid); // marked on start, so leaving halfway never brings it back unasked
+  startTour({
+    hasData: D.store.requests.length > 0,
+    onAction: (what) => { if (what === 'add-recommender') location.hash = '#/people/new'; },
+  });
+}
+function maybeAutoTour(view) {
+  if (!user || view.loading || D.isLoading() || tourActive() || tourTimer) return;
+  if (view.tab !== 'today' || parse().parts.length || tourSeen(user.uid)) return;
+  tourTimer = setTimeout(() => {
+    tourTimer = null;
+    const h = location.hash;
+    if (user && (h === '' || h === '#/' || h === '#') && !D.isLoading()) beginTour();
+  }, 900);
 }
 
 function focusAfterPaint(focus) {
@@ -305,6 +329,7 @@ if (isNative) {
   R.permission().then((p) => { notifPerm = p; });
   R.onTap((hash) => { location.hash = hash; });
   App.addListener('backButton', () => {
+    if (endTour()) return; // back closes an open tour first
     const h = location.hash || '#/';
     if (h === '#/' || h === '#/signin' || h === '') App.exitApp();
     else history.back();
@@ -486,6 +511,12 @@ document.addEventListener('click', async (ev) => {
       return;
     }
     case 'theme': D.saveProfile({ settings: { theme: el.dataset.theme } }); applyTheme(el.dataset.theme); route(`[data-theme="${el.dataset.theme}"]`); return;
+    case 'start-tour': {
+      if (!user || tourActive()) return;
+      if (location.hash !== '#/' && location.hash !== '') location.hash = '#/';
+      setTimeout(beginTour, 500); // wait for My requests to paint so the tour has something to point at
+      return;
+    }
     case 'export': exportData(); return;
     case 'allow-notifications': {
       notifPerm = await R.askPermission();
