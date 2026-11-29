@@ -1,4 +1,4 @@
-/* My requests hub, request page and form additions. Tokens only (see tokens.css). */
+﻿/* My requests hub, request page and form additions. Tokens only (see tokens.css). */
 
 /* ---------- Hub header: greeting lede + overall progress (C-01, C-06) ---------- */
 .hub-progress { margin-top: var(--s4); max-width: 420px; }
@@ -17,7 +17,7 @@
   border-radius: var(--r);
 }
 .next-why:hover { text-decoration-thickness: 2px; }
-.next-why:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.next-why:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- Deadline runway: phone legend (C-09) ---------- */
 .runway-lbl { font-size: var(--fs-xs); }
