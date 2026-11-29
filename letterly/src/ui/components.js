@@ -44,6 +44,18 @@ export const statusChip = (status) =>
 export const riskChip = (level) =>
   `<span class="chip rk-${level.key}"><span class="sr-only">Risk: </span>${esc(riskLabel(level))}${icon(level.key)}</span>`;
 
+/* The app icon, drawn small. Same artwork as public/logo.svg and the Android launcher icon. */
+export const brandMark = () =>
+  '<svg class="brand-mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">' +
+  '<rect width="512" height="512" rx="112" fill="#0E6B62"/>' +
+  '<g transform="translate(76 136)"><rect width="360" height="240" rx="22" fill="#fff"/>' +
+  '<rect x="9" y="9" width="342" height="222" rx="14" fill="none" stroke="#B42318" stroke-width="18" stroke-dasharray="30 30"/>' +
+  '<rect x="9" y="9" width="342" height="222" rx="14" fill="none" stroke="#2F4F9E" stroke-width="18" stroke-dasharray="30 30" stroke-dashoffset="-30"/>' +
+  '<rect x="22" y="22" width="316" height="196" rx="8" fill="#fff"/>' +
+  '<path d="M44 50l136 98 136-98" fill="none" stroke="#14212B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+  '<circle cx="396" cy="132" r="70" fill="#B42318" stroke="#fff" stroke-width="14"/>' +
+  '<path d="M362 133l24 24 46-50" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 /* ---------- Form fields: label above, hint, error slot ---------- */
 export function field(o) {
   const hintId = o.hint ? `${o.id}-hint` : '';
