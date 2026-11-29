@@ -119,8 +119,8 @@ export function validateApplication(v) {
   const e = {};
   if (!String(v.university || '').trim()) e.university = 'Add the university.';
   if (!String(v.program || '').trim()) e.program = 'Add the program, for example MSc Computer Science.';
-  if (!String(v.deadline || '').trim()) e.deadline = 'Add the deadline as YYYY-MM-DD.';
-  else if (!isValidDate(v.deadline)) e.deadline = "That date doesn't exist. Use YYYY-MM-DD, for example 2027-01-15.";
+  if (!String(v.deadline || '').trim()) e.deadline = 'Pick the deadline from the calendar.';
+  else if (!isValidDate(v.deadline)) e.deadline = "That date doesn't exist. Pick it from the calendar.";
   const n = Number(v.lettersNeeded);
   if (v.lettersNeeded !== '' && v.lettersNeeded != null && (!Number.isInteger(n) || n < 1 || n > 10)) e.lettersNeeded = 'Use a whole number from 1 to 10.';
   return e;
@@ -133,7 +133,7 @@ export function validateRequest(v, editingId, today) {
   if (!STATUSES.includes(v.status)) e.status = 'Choose where things stand.';
   if (v.status && v.status !== 'not_asked') {
     if (!String(v.askedOn || '').trim()) e.askedOn = "Add the day you sent the request. Haven't sent it yet? Choose “Not asked yet”.";
-    else if (!isValidDate(v.askedOn)) e.askedOn = "That date doesn't exist. Use YYYY-MM-DD.";
+    else if (!isValidDate(v.askedOn)) e.askedOn = "That date doesn't exist. Pick it from the calendar.";
     else if (diffDays(v.askedOn, today) > 0) e.askedOn = "That's in the future. Use the day you actually sent it.";
   }
   if (v.recommenderId && v.applicationId && !v.newRecommender && !v.newApplication) {

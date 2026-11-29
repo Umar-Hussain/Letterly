@@ -163,14 +163,14 @@ export function letterFormView(ctx, id, params) {
           ${field({ id: 'na_university', label: 'University' })}
           ${field({ id: 'na_program', label: 'Program', hint: 'For example MSc Computer Science.' })}
           ${select({ id: 'na_degree', label: 'Degree', value: 'Master’s', options: [{ value: 'Master’s', label: 'Master’s' }, { value: 'PhD', label: 'PhD' }] })}
-          ${field({ id: 'na_deadline', label: 'Letter deadline', inputmode: 'numeric', hint: `Type it as YYYY-MM-DD, for example ${addDays(today, 45)}.` })}
+          ${field({ id: 'na_deadline', label: 'Letter deadline', type: 'date', hint: 'Tap the field to pick the date from a calendar.' })}
         </div>
       </fieldset>
       <fieldset><legend>Where it stands</legend>
         ${select({ id: 'status', label: 'Status', value: v.status, options: statusOpts })}
         <p class="portal-tip${v.status === 'not_asked' ? ' is-on' : ''}">${icon('asked')}<span>${esc(PORTAL_TIP)}</span></p>
         <div id="asked-wrap"${v.status === 'not_asked' ? ' hidden' : ''}>
-          ${field({ id: 'askedOn', label: 'Day you sent the request', value: v.askedOn, inputmode: 'numeric', hint: 'Type it as YYYY-MM-DD.',
+          ${field({ id: 'askedOn', label: 'Day you sent the request', value: v.askedOn, type: 'date', hint: 'Tap the field to pick the date, or use Today.',
             trailing: '<button type="button" class="btn btn-quiet btn-small" data-action="fill-today" data-target="askedOn">Today</button>' })}
         </div>
         ${field({ id: 'notes', label: 'Notes', optional: true, multiline: true, value: v.notes, hint: 'Anything worth remembering, like “prefers a printed CV”.' })}
