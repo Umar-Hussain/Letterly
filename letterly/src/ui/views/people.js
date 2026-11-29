@@ -142,7 +142,7 @@ export function programFormView(ctx, id) {
       ${field({ id: 'program', label: 'Program', value: v.program, hint: 'For example MSc Computer Science.' })}
       <div class="two">${select({ id: 'degree', label: 'Degree', value: v.degree, options: [{ value: 'Master’s', label: 'Master’s' }, { value: 'PhD', label: 'PhD' }, { value: 'Other', label: 'Other' }] })}
       ${field({ id: 'lettersNeeded', label: 'Letters needed', value: String(v.lettersNeeded ?? 3), inputmode: 'numeric' })}</div>
-      ${field({ id: 'deadline', label: 'Letter deadline', value: v.deadline, inputmode: 'numeric', hint: `Type it as YYYY-MM-DD, for example ${addDays(ctx.today, 45)}. Check the portal: letters are sometimes due after the application.` })}
+      ${field({ id: 'deadline', label: 'Letter deadline', value: v.deadline, type: 'date', hint: 'Tap the field to pick the date from a calendar. Check the portal: letters are sometimes due after the application.' })}
       ${field({ id: 'portalUrl', label: 'Application portal link', optional: true, type: 'url', value: v.portalUrl, hint: 'Starts with https://. We add it to reminder emails so your recommender can find the upload page.' })}
       ${field({ id: 'notes', label: 'Notes', optional: true, multiline: true, value: v.notes })}
       <div class="form-actions"><button type="submit" class="btn btn-primary">${a ? 'Save changes' : 'Save program'}</button>
