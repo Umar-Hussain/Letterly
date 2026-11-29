@@ -93,6 +93,10 @@ export function accountView(ctx, perm) {
           `<button type="button" aria-pressed="${(s.theme || 'system') === v}" data-action="theme" data-theme="${v}">${l}</button>`).join('')}
       </div></section>
 
+    <section class="panel" aria-labelledby="tour-h"><h2 id="tour-h">Guided tour</h2>
+      <p>A one-minute walk through My requests, Recommenders, Programs and Account.</p>
+      <button type="button" class="btn btn-secondary" data-action="start-tour">Take the tour</button></section>
+
     <section class="panel" aria-labelledby="data-h"><h2 id="data-h">Your data</h2>
       <p>Download everything you’ve saved, as a file you can keep or open in any text editor.</p>
       <div class="settings-actions">
