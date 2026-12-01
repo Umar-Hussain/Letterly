@@ -92,7 +92,7 @@ describe('CR-10: a sooner deadline with no yes ranks first', () => {
     assert.equal(edi.level.key, 'urgent');
     assert.equal(tor.level.key, 'urgent');
     assert.ok(ids.indexOf('okaEdi') < ids.indexOf('khanTor'), ids.join(','));
-    assert.equal(tor.reason, "Dr. Khan hasn't replied in 9 days and your deadline is in 12.");
+    assert.equal(tor.reason, "Dr. Khan hasn't replied in 9 days and your deadline is in 12 days.");
   });
   test('same situation, sooner deadline never ranks lower (asked, 1–41 days left)', () => {
     for (let n = 1; n < 41; n++) {

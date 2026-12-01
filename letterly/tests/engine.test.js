@@ -92,7 +92,7 @@ describe('asked, no reply yet', () => {
     const i = ev(req(), app(12));
     assert.equal(i.action.type, 'follow_up');
     assert.equal(i.action.kind, 'check_in');
-    assert.equal(i.reason, "Dr. Khan hasn't replied in 9 days and your deadline is in 12.");
+    assert.equal(i.reason, "Dr. Khan hasn't replied in 9 days and your deadline is in 12 days.");
     assert.equal(i.needsYou, true);
   });
   test('far deadline: wait the full 7 days', () => {
@@ -105,7 +105,7 @@ describe('asked, no reply yet', () => {
   test('near deadline: the nudge moves up to the 14-day mark', () => {
     const i = ev(req({ askedOn: d(-6) }), app(13)); // Thu ask, cap = yesterday, floor = Mon
     assert.equal(i.action.type, 'follow_up');
-    assert.equal(i.reason, "Dr. Khan hasn't replied in 6 days and your deadline is in 13.");
+    assert.equal(i.reason, "Dr. Khan hasn't replied in 6 days and your deadline is in 13 days.");
   });
   test('never sooner than 2 business days, even in a crunch', () => {
     const tue = ev(req({ askedOn: d(-1) }), app(5));
@@ -165,7 +165,7 @@ describe('not asked yet', () => {
   test('under 4 weeks: ask today, short notice', () => {
     const i = na(20);
     assert.equal(i.action.label, 'Ask today');
-    assert.equal(i.reason, 'Your deadline is in 20, which is short notice. Ask Dr. Khan today and mention the date.');
+    assert.equal(i.reason, 'Your deadline is in 20 days, which is short notice. Ask Dr. Khan today and mention the date.');
   });
   test('under 2 weeks: ask today and line up a second person', () => {
     const i = na(10);
@@ -285,7 +285,7 @@ describe('done, declined, missing deadline', () => {
     const i = ev(req({ status: 'declined' }), app(15));
     assert.equal(i.action.type, 'replace');
     assert.equal(i.action.kind, 'thanks');
-    assert.equal(i.reason, "Dr. Khan can't write this one, and your deadline is in 15. Thank them, then ask someone else.");
+    assert.equal(i.reason, "Dr. Khan can't write this one, and your deadline is in 15 days. Thank them, then ask someone else.");
     assert.equal(ev(req({ status: 'declined' }), app(-2)).action.type, 'replace');
     assert.ok(ev(req({ status: 'declined' }), app(10)).score > ev(req({ status: 'declined' }), app(60)).score);
   });
