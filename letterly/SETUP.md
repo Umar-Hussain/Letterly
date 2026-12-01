@@ -79,6 +79,23 @@ These keys are not secret; the rules and Firebase Auth protect the data.
 3. Download **`google-services.json`** *after* enabling Google sign-in and adding the SHA-1, and put it in `android/app/`.
    CLI alternative: `firebase apps:android:sha:create <android-app-id> <sha1>` then `firebase apps:sdkconfig ANDROID <android-app-id> > android/app/google-services.json`.
 
+## 5b. Email sync with Gmail (optional, Android)
+
+Letterly can read the headers of emails to and from your recommenders, so statuses update without typing. It uses Google's read-only Gmail permission. Do this once per Firebase project, in the Google Cloud console (the project is the same one as Firebase, `letterly-student`):
+
+1. **Enable the Gmail API.** APIs & Services → Library → "Gmail API" → Enable.
+2. **Add the permission to the consent screen.** Google Auth platform → Data Access → Add or remove scopes → add `.../auth/gmail.readonly` → Save.
+3. **Add test users.** Google Auth platform → Audience. While the app is in "Testing", only people you list here (up to 100) can connect Gmail. Add every Gmail address that will try it.
+4. **Check the Android client.** Google Auth platform → Clients should show an Android client for package `app.letterly.student` with your debug SHA-1. It already exists if Google sign-in works.
+
+On the phone: Account → Email sync → Connect Gmail. Google shows "Google hasn't verified this app". Choose Advanced → Continue (it is your own app, in testing), then Allow.
+
+Good to know:
+- `gmail.readonly` is a Google "restricted" permission. For a public release, Google requires an app verification and a security assessment. For a class demo, Testing mode with test users is enough.
+- In Testing mode Google may ask the person to approve again after about 7 days. Account → Email sync then shows "Approve again".
+- Letterly only looks at emails to or from your recommenders. For most messages it reads headers (From, To, Subject, date, a short preview). To understand a **reply** it may read that one message's text, on the phone, with a rule-based parser; nothing is sent to a server or an AI service. It never opens attachments, never sends or changes mail, and keeps the access token in memory only.
+- When a reply clearly says yes, no or "already submitted", Letterly updates the request itself and writes the sentence it used into the request's history, with an Undo. Anything less clear becomes a "From your email" card with a suggested answer. It cannot be right 100% of the time, which is why unclear replies are never applied on their own.
+
 ## 5. Password-reset emails
 
 Authentication → **Templates → Password reset**: set the sender name to `Letterly` and, if you like, edit the
