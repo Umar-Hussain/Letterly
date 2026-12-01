@@ -33,9 +33,28 @@
   .runway-legend { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s4); }
 }
 
-/* ---------- Timeline rows without a deadline ---------- */
-.tl-nodate { padding-top: var(--s1); }
-.tl-nodate .tl-m { margin: 0; }
+/* ---------- Compact request cards: who, university, when. Tap opens the request. ---------- */
+.timeline::before { display: none; }
+.tl-row.tl-card {
+  grid-template-columns: 32px 1fr auto; align-items: center; gap: 0 var(--s3);
+  padding: var(--s3) var(--s4); margin: 0 0 var(--s2);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: none;
+}
+.tl-row.tl-card.is-due { box-shadow: var(--shadow); border-left: 4px solid currentColor; }
+.tl-card.lv-urgent.is-due { border-left-color: var(--urgent); }
+.tl-card.lv-high.is-due { border-left-color: var(--soon); }
+.tl-card.lv-medium.is-due { border-left-color: var(--watch); }
+.tl-card.lv-low.is-due { border-left-color: var(--calm); }
+.tl-card .tl-node { background: transparent; }
+.tl-card .tl-title { font-size: var(--fs-md, 1.0625rem); margin: 0; }
+.tl-card .tl-prog { margin: 2px 0 0; }
+.tl-when { text-align: right; line-height: 1.2; white-space: nowrap; }
+.tl-whend { display: block; font-weight: 700; color: var(--ink); }
+.tl-rel { display: block; font-size: var(--fs-xs); color: var(--ink-2); }
+.tl-card.lv-urgent .tl-rel { color: var(--urgent); font-weight: 700; }
+@media (max-width: 560px) {
+  .tl-row.tl-card { grid-template-columns: 28px 1fr auto; padding: var(--s3); }
+}
 
 /* ---------- Request page ---------- */
 .advice-tip { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface-2); color: var(--ink); font-size: var(--fs-sm); max-width: 60ch; }
@@ -53,3 +72,19 @@
 
 /* Row titles are h4 under the h3 group headings (heading outline); keep the h3 look. */
 h4.tl-title { font-family: var(--font-display); line-height: 1.15; letter-spacing: -0.01em; font-weight: 650; margin: 0 0 2px; }
+
+/* ---------- From your email: one-tap questions found in Gmail ---------- */
+.mail-cards { display: grid; gap: var(--s4); margin-bottom: var(--s6); }
+.mail-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4) var(--s5); }
+.mail-card h2 { font-size: var(--fs-lg); margin: 0 0 var(--s2); }
+.mail-card p { margin: 0 0 var(--s3); }
+.mail-kicker { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-transform: none; }
+.mail-kicker .ico { width: 16px; height: 16px; }
+.mail-snip { color: var(--ink-2); font-style: italic; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.mail-actions .btn { width: 100%; justify-content: center; text-align: center; }
+.mail-actions .btn-quiet { grid-column: 1 / -1; }
+.mail-more { margin: 0; }
+
+.mail-guess { background: var(--accent-soft); color: var(--ink); border-radius: var(--r); padding: var(--s3) var(--s4); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.mail-guess strong { display: block; }

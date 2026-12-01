@@ -179,7 +179,7 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible, .tour-card:focus, .tou
 .tl-done { margin-top: var(--s5); }
 .tl-done > summary { list-style: none; cursor: pointer; min-height: var(--touch); display: flex; align-items: center; gap: var(--s2); margin-left: var(--tl-gutter); font-weight: 700; color: var(--ink-2); }
 .tl-done > summary::-webkit-details-marker { display: none; }
-.tl-done > summary::before { content: 'â–¸'; transition: transform var(--t-fast); }
+.tl-done > summary::before { content: '\25B8'; transition: transform var(--t-fast); }
 .tl-done[open] > summary::before { transform: rotate(90deg); }
 .add-letter { margin: var(--s6) 0 0 var(--tl-gutter); }
 @media (max-width: 560px) {

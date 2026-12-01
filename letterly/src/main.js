@@ -16,6 +16,7 @@ import { configured, isNative } from './services/firebase.js';
 import * as A from './services/auth.js';
 import * as D from './services/data.js';
 import * as R from './services/reminders.js';
+import * as M from './services/inbox.js';
 import { isEmail, todayISO, recName, shortName, fmtDay, addDays } from './lib/util.js';
 import { rankAll } from './lib/engine.js';
 import { buildEmail, mailto } from './lib/emails.js';
@@ -27,6 +28,7 @@ import { draftView } from './ui/views/draft.js';
 import { peopleView, personView, personFormView, programsView, programFormView } from './ui/views/people.js';
 import { accountView, howView } from './ui/views/account.js';
 import { loadingView, errorView, notFound, notConfiguredView } from './ui/views/states.js';
+import { resolveTheme, markThemeChosen } from './lib/theme.js';
 import { startTour, tourSeen, markTourSeen, tourActive, endTour } from './ui/tour.js';
 
 const root = document.getElementById('root');
@@ -38,12 +40,12 @@ let notifPerm = 'unsupported';
 
 /* ---------- Theme (applied before anything renders, to avoid a flash) ---------- */
 function applyTheme(theme) {
-  const t = theme || 'system';
+  const t = resolveTheme(theme);
   if (t === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('letterly.theme', t); } catch { /* private mode */ }
+  try { localStorage.setItem('letterly.theme', theme || 'light'); } catch { /* private mode */ }
 }
-try { applyTheme(localStorage.getItem('letterly.theme')); } catch { applyTheme('system'); }
+try { applyTheme(localStorage.getItem('letterly.theme')); } catch { applyTheme('light'); }
 
 /* ---------- Router ---------- */
 function parse() {
@@ -78,7 +80,7 @@ function takeRememberedRoute(u) {
 function forgetRoute() {
   try { sessionStorage.removeItem(NEXT_KEY); } catch { /* storage blocked */ }
 }
-const ctx = () => ({ user, data: D.store, profile: D.store.profile, today: today() });
+const ctx = () => ({ user, data: D.store, profile: D.store.profile, today: today(), mail: M.inbox });
 
 function appView(r) {
   const [a, b, c] = r.parts;
@@ -289,6 +291,7 @@ if (configured) {
       user = u;
       signingOut = false;
       D.start(u);
+      M.initInbox(u.uid);
       route();
     } else {
       if (user && !signingOut) notice = 'You were signed out. Sign in again to pick up where you left off.';
@@ -296,6 +299,7 @@ if (configured) {
       user = null;
       document.getElementById('toasts').innerHTML = '';
       D.stop();
+      M.resetInbox();
       root.innerHTML = '';
       route();
       signingOut = false; // later deep links while signed out are remembered again
@@ -307,6 +311,10 @@ if (configured) {
     if (currentLive) route(null);
     else { updateBadge(); }
     scheduleReminders();
+    autoSync();
+  });
+  M.onInboxChange(() => {
+    if (user && (currentLive || location.hash.startsWith('#/account'))) route(null);
   });
   D.onWriteError((err) => {
     C.toast(err?.code === 'permission-denied' || err?.code === 'unauthenticated'
@@ -315,6 +323,16 @@ if (configured) {
   });
 } else {
   route();
+}
+
+/* Email sync: runs when the app has its data and when it comes back to the front, at most every 5 minutes. */
+let autoAt = 0;
+async function autoSync(force = false) {
+  if (!user || D.isLoading() || !M.inbox.on) return;
+  if (!force && Date.now() - autoAt < 5 * 60 * 1000) return;
+  autoAt = Date.now();
+  const r = await M.syncInbox({ today: today() });
+  if (r?.changed) C.undoToast(r.message, r.undo);
 }
 
 let remTimer;
@@ -334,7 +352,7 @@ if (isNative) {
     if (h === '#/' || h === '#/signin' || h === '') App.exitApp();
     else history.back();
   });
-  App.addListener('appStateChange', ({ isActive }) => { if (isActive && user) { route(null); scheduleReminders(); } });
+  App.addListener('appStateChange', ({ isActive }) => { if (isActive && user) { route(null); scheduleReminders(); autoSync(); } });
 }
 
 /* ---------- Letter form helpers ---------- */
@@ -510,7 +528,7 @@ document.addEventListener('click', async (ev) => {
       C.undoToast(msg, undo);
       return;
     }
-    case 'theme': D.saveProfile({ settings: { theme: el.dataset.theme } }); applyTheme(el.dataset.theme); route(`[data-theme="${el.dataset.theme}"]`); return;
+    case 'theme': if (el.dataset.theme === 'system') markThemeChosen(); D.saveProfile({ settings: { theme: el.dataset.theme } }); applyTheme(el.dataset.theme); route(`[data-theme="${el.dataset.theme}"]`); return;
     case 'start-tour': {
       if (!user || tourActive()) return;
       if (location.hash !== '#/' && location.hash !== '') location.hash = '#/';
@@ -518,6 +536,35 @@ document.addEventListener('click', async (ev) => {
       return;
     }
     case 'export': exportData(); return;
+    case 'mail-connect':
+    case 'mail-sync': {
+      const r = await M.syncInbox({ interactive: a === 'mail-connect' || M.inbox.status === 'needs-consent', today: today() });
+      autoAt = Date.now();
+      if (r?.changed) C.undoToast(r.message, r.undo);
+      else if (r) C.toast('Checked your email. Everything is already up to date.');
+      else if (M.inbox.note) C.toast(M.inbox.note, { kind: 'error' });
+      route('#mail-h');
+      return;
+    }
+    case 'mail-disconnect': M.disconnectInbox(); C.toast('Email sync is off. Nothing already recorded was changed.'); route('#mail-h'); return;
+    case 'mail-resolve': {
+      const item = M.inbox.review.find((x) => x.key === el.dataset.key);
+      if (!item) return;
+      const choice = el.dataset.choice;
+      const undos = [];
+      if (item.type === 'replied') {
+        const ids = choice === 'submitted' ? [...item.requestIds, ...(item.agreedIds || [])] : item.requestIds;
+        for (const rid of ids) {
+          if (choice === 'agreed' || choice === 'declined' || choice === 'submitted') undos.push(D.setStatus(rid, choice, item.on));
+          else if (choice === 'question') undos.push(D.markReplied(rid, item.on));
+        }
+      } else if (item.type === 'which' && choice !== 'none') {
+        for (const rid of choice === 'all' ? item.requestIds : [choice]) undos.push(D.logSent(rid, 'ask', item.on, 'from Gmail'));
+      }
+      M.dismissReview(item.key);
+      if (undos.length) C.undoToast('Updated from your email.', () => undos.forEach((u) => u && u()));
+      return;
+    }
     case 'allow-notifications': {
       notifPerm = await R.askPermission();
       C.toast(notifPerm === 'granted' ? 'Notifications are on. We’ll only ping you when it matters.' : 'Notifications stay off. You can turn them on later in your phone’s settings.');
