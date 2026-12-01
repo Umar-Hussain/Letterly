@@ -2,6 +2,7 @@
 import { esc, plural } from '../../lib/util.js';
 import { RULES, LEVELS, LEAD, NEED, REMIND, PORTAL_REMINDER_DAYS } from '../../lib/engine.js';
 import { icon, field, select } from '../components.js';
+import { resolveTheme } from '../../lib/theme.js';
 import { MODES, supported } from '../../services/reminders.js';
 import { providerOf } from '../../services/auth.js';
 
@@ -41,6 +42,40 @@ const WEEKS = (days) => {
   return Number.isInteger(w) ? `${w} ${w === 1 ? 'week' : 'weeks'}` : `${days} days`;
 };
 
+
+/** Email sync (Android only): what it does, what it never does, and the controls. */
+function mailPanel(ctx, native) {
+  const m = ctx.mail || { on: false, status: 'off' };
+  const lead = '<p class="hint settings-lede">Connect Gmail and Letterly notices when you email a recommender and understands their reply, so you don’t have to type it in. You still write and send every email yourself.</p>';
+  const promises = `<ul class="mail-promises">
+      <li>Only looks at emails to or from the people on your recommender list.</li>
+      <li>Reads a reply’s text on your phone to tell whether they said yes, said no, or already submitted. Nothing is sent to any server or AI service.</li>
+      <li>When it’s very sure, it updates the request and shows you the sentence it used, with an Undo. When it isn’t, it asks you.</li>
+      <li>Never sends, deletes or changes anything in your mailbox, and never opens attachments.</li>
+    </ul>`;
+  if (!native) {
+    return `<section class="panel" aria-labelledby="mail-h"><h2 id="mail-h">Email sync</h2>${lead}<p class="hint">Email sync is available in the Letterly Android app.</p></section>`;
+  }
+  let body;
+  if (!m.on) {
+    body = `${promises}<div class="form-actions"><button type="button" class="btn btn-primary" data-action="mail-connect"${m.status === 'checking' ? ' disabled' : ''}>Connect Gmail</button></div>
+      ${m.note ? `<p class="err" role="alert">${esc(m.note)}</p>` : ''}`;
+  } else {
+    const when = m.last ? `Last checked ${new Date(m.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'Not checked yet.';
+    const state = m.status === 'checking' ? 'Checking your email…'
+      : m.status === 'needs-consent' ? 'Google needs you to approve access again.'
+        : m.status === 'error' ? esc(m.note || 'Couldn’t reach Gmail just now.') : `Connected. ${when}`;
+    body = `<p class="mail-state" role="status">${icon(m.status === 'ok' || m.status === 'idle' ? 'done' : 'asked')}<span>${state}</span></p>
+      ${promises}
+      <div class="form-actions">
+        <button type="button" class="btn btn-primary" data-action="mail-sync"${m.status === 'checking' ? ' disabled' : ''}>${m.status === 'needs-consent' ? 'Approve again' : 'Check now'}</button>
+        <button type="button" class="btn btn-quiet" data-action="mail-disconnect">Turn off</button>
+      </div>
+      <p class="hint">To remove Letterly’s access completely, open your Google Account → Security → Third-party apps with account access.</p>`;
+  }
+  return `<section class="panel" aria-labelledby="mail-h"><h2 id="mail-h" tabindex="-1">Email sync</h2>${lead}${body}</section>`;
+}
+
 export function accountView(ctx, perm) {
   const p = ctx.profile;
   const s = p.settings || {};
@@ -63,6 +98,9 @@ export function accountView(ctx, perm) {
         ${field({ id: 'pname', label: 'Your name', value: p.name, autocomplete: 'name', hint: 'Used to sign your email drafts.' })}
         <div class="form-actions"><button type="submit" class="btn btn-primary">Save name</button></div>
       </form></section>
+
+
+    ${mailPanel(ctx, native)}
 
     <section class="panel settings" aria-labelledby="rem-h"><h2 id="rem-h">Reminders</h2>
       <form class="form" data-form="reminders" novalidate>
@@ -90,7 +128,7 @@ export function accountView(ctx, perm) {
     <section class="panel" aria-labelledby="look-h"><h2 id="look-h">Appearance</h2>
       <div class="segmented" role="group" aria-labelledby="look-h">
         ${[['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) =>
-          `<button type="button" aria-pressed="${(s.theme || 'system') === v}" data-action="theme" data-theme="${v}">${l}</button>`).join('')}
+          `<button type="button" aria-pressed="${resolveTheme(s.theme) === v}" data-action="theme" data-theme="${v}">${l}</button>`).join('')}
       </div></section>
 
     <section class="panel" aria-labelledby="tour-h"><h2 id="tour-h">Guided tour</h2>

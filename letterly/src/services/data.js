@@ -63,7 +63,7 @@ export function start(user) {
       write(setDoc(userDoc(), {
         name: txt(user.displayName, 120),
         email: txt(user.email, 320),
-        settings: { reminderMode: 'daily', reminderHour: 9, theme: 'system' },
+        settings: { reminderMode: 'daily', reminderHour: 9, theme: 'light' },
         createdAt: serverTimestamp(),
       }));
       return;
@@ -72,7 +72,7 @@ export function start(user) {
       const d = snap.data();
       store.profile = {
         name: d.name || '', email: d.email || user.email || '',
-        settings: { reminderMode: 'daily', reminderHour: 9, theme: 'system', ...(d.settings || {}) },
+        settings: { reminderMode: 'daily', reminderHour: 9, theme: 'light', ...(d.settings || {}) },
       };
       store.ready.profile = true;
       emit();
@@ -311,29 +311,36 @@ function change(id, fn) {
   return undoFrom(before);
 }
 
-export const setStatus = (id, status, today) => change(id, (req) => {
+export const setStatus = (id, status, today, note = '') => change(id, (req) => {
   enterStatus(req, status, today);
-  req.history = [...(req.history || []), { on: today, status, note: '' }];
+  req.history = [...(req.history || []), { on: today, status, note }];
 });
 
 /** Record that the student sent an email from the draft screen. */
-export const logSent = (id, kind, today) => change(id, (req) => {
+export const logSent = (id, kind, today, via = '') => change(id, (req) => {
+  const tag = via ? ` (${via})` : '';
   if (kind === 'ask') {
     applyStatus(req, 'asked', today);
     req.askedOn = today;
-    req.history = [...(req.history || []), { on: today, status: 'asked', note: 'Request sent' }];
+    req.history = [...(req.history || []), { on: today, status: 'asked', note: `Request sent${tag}` }];
   } else if (kind === 'thanks') {
     req.history = [...(req.history || []), { on: today, status: req.status, note: 'Thank-you sent' }];
   } else if (kind === 'outcome') {
     // Sharing how it went is not a follow-up: history only.
     req.history = [...(req.history || []), { on: today, status: req.status, note: 'Outcome shared' }];
   } else {
-    req.followUps = [...(req.followUps || []), { on: today, note: kind === 'materials' ? 'Reminder with upload link' : 'Follow-up sent' }];
+    req.followUps = [...(req.followUps || []), { on: today, note: kind === 'materials' ? 'Reminder with upload link' : `Follow-up sent${tag}` }];
     if (req.status === 'asked') req.status = 'reminded';
     req.snoozedUntil = '';
     req.dismissedStatus = '';
-    req.history = [...(req.history || []), { on: today, status: req.status, note: 'Follow-up sent' }];
+    req.history = [...(req.history || []), { on: today, status: req.status, note: `Follow-up sent${tag}` }];
   }
+});
+
+/** The recommender answered, but not with a yes or a no (a question, say). Stops the reply being flagged again. */
+export const markReplied = (id, on) => change(id, (req) => {
+  req.repliedOn = on;
+  req.history = [...(req.history || []), { on, status: req.status, note: 'Replied, no decision yet' }];
 });
 
 export const snooze = (id, days, today) => change(id, (req) => { req.snoozedUntil = addDays(today, days); });

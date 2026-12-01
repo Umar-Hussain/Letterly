@@ -29,3 +29,8 @@
 
 /* Appearance: toggle buttons with aria-pressed (same look as the selected segment). */
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+
+/* ---------- Email sync panel ---------- */
+.mail-promises { margin: 0 0 var(--s4); padding-left: var(--s5); display: grid; gap: var(--s2); color: var(--ink-2); font-size: var(--fs-sm); }
+.mail-state { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); font-weight: 600; }
+.mail-state .ico { width: 18px; height: 18px; flex: none; }
