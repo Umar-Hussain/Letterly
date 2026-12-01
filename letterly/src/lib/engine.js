@@ -188,12 +188,12 @@ export function portalReminds(app) {
   return /interfolio/i.test(String(app.portalUrl || ''));
 }
 
-/** "is in 12", "is tomorrow", "is today", "passed 3 days ago" */
+/** "is in 12 days", "is tomorrow", "is today", "passed 3 days ago" */
 function deadlineWords(n) {
   if (n < 0) return `passed ${plural(-n, 'day')} ago`;
   if (n === 0) return 'is today';
   if (n === 1) return 'is tomorrow';
-  return `is in ${n}`;
+  return `is in ${n} days`;
 }
 
 const ago = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : `${plural(n, 'day')} ago`);
